@@ -5,6 +5,7 @@ import { confirmAndReloadPage, isUdels } from '../../util.mjs';
 import { ButtonGroup } from './Forms.jsx';
 import { AudioDeviceSelector } from './AudioDeviceSelector.jsx';
 import { AudioEngineTargetSelector } from './AudioEngineTargetSelector.jsx';
+import { SyntaxModeSelector } from './SyntaxModeSelector.jsx';
 import { confirmDialog } from '../../util.mjs';
 import { DEFAULT_MAX_POLYPHONY, setMaxPolyphony, setMultiChannelOrbits } from '@strudel/webaudio';
 import { ActionButton } from '../button/action-button.jsx';
@@ -142,6 +143,7 @@ function MainSettingsContent({ started }) {
     panelPosition,
     audioDeviceName,
     audioEngineTarget,
+    syntax,
     maxPolyphony,
     multiChannelOrbits,
     isTabIndentationEnabled,
@@ -171,6 +173,17 @@ function MainSettingsContent({ started }) {
           onChange={(target) => {
             confirmAndReloadPage(() => {
               settingsMap.setKey('audioEngineTarget', target);
+            });
+          }}
+        />
+      </FormItem>
+
+      <FormItem label="Syntax">
+        <SyntaxModeSelector
+          target={syntax}
+          onChange={(target) => {
+            confirmAndReloadPage(() => {
+              settingsMap.setKey('syntax', target);
             });
           }}
         />

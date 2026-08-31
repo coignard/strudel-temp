@@ -31,7 +31,7 @@ import {
   setViewingPatternData,
 } from '../user_pattern_utils.mjs';
 import { superdirtOutput } from '@strudel/osc/superdirtoutput';
-import { audioEngineTargets } from '../settings.mjs';
+import { audioEngineTargets, syntaxModes } from '../settings.mjs';
 import { useStore } from '@nanostores/react';
 import { prebake } from './prebake.mjs';
 import { getRandomTune, initCode, loadModules, shareCode } from './util.mjs';
@@ -66,7 +66,8 @@ async function getModule(name) {
 const initialCode = `// LOADING`;
 
 export function useReplContext() {
-  const { isSyncEnabled, audioEngineTarget, prebakeScript, includePrebakeScriptInShare } = useSettings();
+  const { isSyncEnabled, audioEngineTarget, prebakeScript, includePrebakeScriptInShare, syntax } = useSettings();
+  const isTidal = syntax === syntaxModes.tidal;
   const shouldUseWebaudio = audioEngineTarget !== audioEngineTargets.osc;
   const onSchedule = shouldUseWebaudio ? webaudioOutput : superdirtOutput;
   const getTime = shouldUseWebaudio ? getAudioContextCurrentTime : getPerformanceTimeSeconds;
@@ -81,6 +82,7 @@ export function useReplContext() {
       setInterval,
       clearInterval,
       transpiler,
+      tidal: isTidal,
       autodraw: false,
       root: containerRef.current,
       initialCode,
@@ -89,6 +91,14 @@ export function useReplContext() {
       drawContext,
       prebake: async () => {
         await Promise.all([modulesLoading, presets]);
+        if (isTidal) {
+          // Bind the full Tidal stdlib (Sound.Tidal.UI, Params base names,
+          // non-OSC Core) onto window and load the tree-sitter-haskell WASM
+          // parser — dynamically imported so plain Strudel-JS users never
+          // pay for it.
+          const { initTidal } = await import('@strudel/tidal');
+          await initTidal();
+        }
         if (prebakeScript) {
           return evaluate(prebakeScript, { addReturn: false });
         }

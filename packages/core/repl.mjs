@@ -31,6 +31,7 @@ export function repl({
   clearInterval,
   id,
   mondo = false,
+  tidal = false,
 }) {
   if (defaultOutput) {
     throw new Error(
@@ -187,7 +188,7 @@ export function repl({
         // allows muting a pattern x with x_ or _x
         return silence;
       }
-      if (id.includes('$')) {
+      if (typeof id === 'string' && id.includes('$')) {
         // allows adding anonymous patterns with $:
         id = `${id}${anonymousIndex}`;
         anonymousIndex++;
@@ -247,6 +248,8 @@ export function repl({
 
       if (mondo) {
         code = `mondolang\`${code}\``;
+      } else if (tidal) {
+        code = `tidal\`${code}\``;
       }
       let { pattern, meta } = await _evaluate(code, transpiler, transpilerOptions);
       if (Object.keys(pPatterns).length) {

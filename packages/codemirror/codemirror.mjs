@@ -22,6 +22,7 @@ import { highlightMiniLocations, isPatternHighlightingEnabled, updateMiniLocatio
 import { keybindings } from './keybindings.mjs';
 import { sliderPlugin, updateSliderWidgets } from './slider.mjs';
 import { activateTheme, initTheme, theme } from './themes.mjs';
+import { tidalHighlightExtension } from './tidalHighlight.mjs';
 import { isTooltipEnabled } from './tooltip.mjs';
 import { updateWidgets, widgetPlugin } from './widget.mjs';
 import { jumpToCharacter } from './labelJump.mjs';
@@ -75,7 +76,7 @@ export const codemirrorSettings = persistentAtom('codemirror-settings', defaultS
 });
 
 // https://codemirror.net/docs/guide/
-export function initEditor({ initialCode = '', onChange, onEvaluate, onStop, root, mondo }) {
+export function initEditor({ initialCode = '', onChange, onEvaluate, onStop, root, mondo, tidal }) {
   const settings = codemirrorSettings.get();
   const initialSettings = Object.keys(compartments).map((key) =>
     compartments[key].of(extensions[key](parseBooleans(settings[key]))),
@@ -89,7 +90,7 @@ export function initEditor({ initialCode = '', onChange, onEvaluate, onStop, roo
       highlightSelectionMatches(), */
       ...initialSettings,
       basicSetup,
-      mondo ? [] : javascript(),
+      tidal ? tidalHighlightExtension : mondo ? [] : javascript(),
       javascriptLanguage.data.of({
         closeBrackets: { brackets: ['(', '[', '{', "'", '"', '<'] },
         bracketMatching: { brackets: ['(', '[', '{', "'", '"', '<'] },
@@ -237,6 +238,7 @@ export class StrudelMirror {
       onEvaluate: () => this.evaluate(),
       onStop: () => this.stop(),
       mondo: replOptions.mondo,
+      tidal: replOptions.tidal,
     });
     const cmEditor = this.root.querySelector('.cm-editor');
     if (cmEditor) {

@@ -9,6 +9,11 @@ export const audioEngineTargets = {
   osc: 'osc',
 };
 
+export const syntaxModes = {
+  strudel: 'strudel',
+  tidal: 'tidal',
+};
+
 export const soundFilterType = {
   USER: 'user',
   DRUMS: 'drums',
@@ -62,6 +67,7 @@ export const defaultSettings = {
   userPatterns: '{}',
   prebakeScript: initialPrebakeScript,
   audioEngineTarget: audioEngineTargets.webaudio,
+  syntax: syntaxModes.strudel,
   isButtonRowHidden: false,
   isCSSAnimationDisabled: false,
   maxPolyphony: 128,
@@ -133,6 +139,8 @@ export const setSettingsTab = (tab) => settingsMap.setKey('settingsTab', tab);
 export const storePrebakeScript = (script) => settingsMap.setKey('prebakeScript', script);
 
 export const setIsZen = (active) => settingsMap.setKey('isZen', !!active);
+
+export const setSyntax = (mode) => settingsMap.setKey('syntax', mode);
 
 const patternSetting = (key) =>
   register(key, (value, pat) =>
