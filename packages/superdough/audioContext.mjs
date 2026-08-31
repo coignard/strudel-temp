@@ -17,6 +17,12 @@ export const setDefaultAudioContext = () => {
 };
 
 export const setAudioContext = (context) => {
+  if (context === audioContext) {
+    // already the active context: closing it here would kill playback that
+    // hasn't started yet (see callers like webaudioRepl() that fetch the
+    // current context via getAudioContext() and then pass it right back in)
+    return audioContext;
+  }
   // Existing nodes in the node pool contain references to the previous AudioContext,
   // so all the nodes in the pool must be cleared when we set a new AudioContext.
   clearNodePool();
