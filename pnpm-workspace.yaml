@@ -4,12 +4,13 @@ packages:
   - tools/dbpatch
   - website/
 
-onlyBuiltDependencies:
-  - esbuild
-  - nx
-  - sharp
-  - tree-sitter
-  - tree-sitter-haskell
+allowBuilds:
+  '@serialport/bindings-cpp': true
+  esbuild: true
+  nx: true
+  sharp: true
+  tree-sitter-haskell: true
+  tree-sitter: true
 
 catalog:
   "@codemirror/commands": "^6.8.0"
