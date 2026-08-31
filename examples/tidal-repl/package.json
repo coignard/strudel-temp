@@ -4,10 +4,10 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "pnpm copy-wasm && vite",
     "build": "pnpm copy-wasm && vite build",
     "preview": "vite preview",
-    "copy-wasm": "cp node_modules/hs2js/dist/tree-sitter.wasm public && cp node_modules/hs2js/dist/tree-sitter-haskell.wasm public"
+    "copy-wasm": "cp ../../packages/hs2js/test/fixtures/tree-sitter.wasm ../../packages/hs2js/test/fixtures/tree-sitter-haskell.wasm public/"
   },
   "repository": {
     "type": "git",
@@ -28,10 +28,12 @@
   "homepage": "https://codeberg.org/uzu/strudel#readme",
   "dependencies": {
     "@strudel/web": "workspace:*",
+    "@strudel/tidal": "workspace:*",
     "hs2js": "workspace:*"
   },
   "devDependencies": {
-    "vite": "^6.0.11"
+    "vite": "^6.0.11",
+    "vite-plugin-bundle-audioworklet": "workspace:*"
   },
   "engines": {
     "node": ">=18.0.0"
