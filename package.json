@@ -7,8 +7,8 @@
   "scripts": {
     "setup": "pnpm i",
     "pretest": "npm run jsdoc-json",
-    "prebuild": "npm run jsdoc-json",
-    "prestart": "npm run jsdoc-json",
+    "prebuild": "npm run jsdoc-json && npm run copy-tidal-wasm",
+    "prestart": "npm run jsdoc-json && npm run copy-tidal-wasm",
     "test": "npm run pretest && vitest run --version",
     "test-ui": "npm run pretest && vitest --ui",
     "test-coverage": "npm run pretest && vitest --coverage",
@@ -22,6 +22,7 @@
     "osc": "cd packages/osc && npm run server",
     "jsdoc": "jsdoc packages/ -c jsdoc/jsdoc.config.json",
     "jsdoc-json": "jsdoc packages/ --template ./node_modules/jsdoc-json --destination doc.json -c jsdoc/jsdoc.config.json",
+    "copy-tidal-wasm": "cp packages/hs2js/test/fixtures/tree-sitter.wasm packages/hs2js/test/fixtures/tree-sitter-haskell.wasm website/public/",
     "lint": "eslint . --quiet",
     "codeformat": "prettier --write .",
     "format-check": "prettier --check .",
