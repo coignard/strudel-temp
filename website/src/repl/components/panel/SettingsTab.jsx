@@ -148,6 +148,7 @@ function MainSettingsContent({ started }) {
     isMultiCursorEnabled,
     patternAutoStart,
     isBlockBasedEvalEnabled,
+    isLiveFriendlyStopEnabled,
   } = useSettings();
   const shouldAlwaysSync = isUdels();
   const canChangeAudioDevice = AudioContext.prototype.setSinkId != null;
@@ -305,6 +306,11 @@ function MainSettingsContent({ started }) {
           label="Enable flashing on evaluation"
           onChange={(cbEvent) => settingsMap.setKey('isFlashEnabled', cbEvent.target.checked)}
           value={isFlashEnabled}
+        />
+        <Checkbox
+          label="Live-friendly Stop"
+          onChange={(cbEvent) => settingsMap.setKey('isLiveFriendlyStopEnabled', cbEvent.target.checked)}
+          value={isLiveFriendlyStopEnabled}
         />
         <Checkbox
           label="Sync across Browser Tabs / Windows"

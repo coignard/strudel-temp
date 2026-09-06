@@ -65,6 +65,7 @@ export const defaultSettings = {
   isTabIndentationEnabled: false,
   isMultiCursorEnabled: false,
   isBlockBasedEvalEnabled: false,
+  isLiveFriendlyStopEnabled: false,
   theme: 'strudelTheme',
   fontFamily: 'monospace',
   fontSize: 18,
@@ -129,12 +130,21 @@ export function initEditor({ initialCode = '', onChange, onEvaluate, onStop, roo
           },
           {
             key: 'Ctrl-.',
-            run: () => onStop?.(),
+            run: () => !strudelMirror?.isLiveFriendlyStopEnabled ? onStop?.() : {}
+          },
+          {
+            key: 'Ctrl-Shift-.',
+            run: () => strudelMirror?.isLiveFriendlyStopEnabled ? onStop?.() : {}
           },
           {
             key: 'Alt-.',
             preventDefault: true,
-            run: () => onStop?.(),
+            run: () => !strudelMirror?.isLiveFriendlyStopEnabled ? onStop?.() : {}
+          },
+          {
+            key: 'Alt-Shift-.',
+            preventDefault: true,
+            run: () => strudelMirror?.isLiveFriendlyStopEnabled ? onStop?.() : {}
           },
           {
             key: 'Alt-w',
@@ -188,6 +198,7 @@ export class StrudelMirror {
     this.id = id || s4();
     this.solo = solo;
     this.isBlockBasedEvalEnabled = false; // Will be updated via updateSettings()
+    this.isLiveFriendlyStopEnabled = false;
 
     this.drawer = new Drawer((haps, time, _, painters) => {
       const currentFrame = haps.filter((hap) => hap.isActive(time));
@@ -430,6 +441,9 @@ export class StrudelMirror {
     // Update block-based eval setting on the instance
     if (settings.isBlockBasedEvalEnabled !== undefined) {
       this.isBlockBasedEvalEnabled = parseBooleans(settings.isBlockBasedEvalEnabled);
+    }
+    if (settings.isLiveFriendlyStopEnabled !== undefined) {
+      this.isLiveFriendlyStopEnabled = parseBooleans(settings.isLiveFriendlyStopEnabled);
     }
     const updated = { ...codemirrorSettings.get(), ...settings };
     codemirrorSettings.set(updated);
