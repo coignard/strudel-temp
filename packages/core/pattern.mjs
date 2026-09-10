@@ -1105,13 +1105,9 @@ function rollHaps(haps, time, dir, anchor) {
  * @memberof Pattern
  * @tags temporal
  * @example
- * note("<[c3,eb3,g3] [c4,eb3,g3] [c4,eb4,g3] [c4,eb4,g4]>").rolled()
- * @example
- * note("[c3,eb3,g3]").rolled({ dir: 'down', anchor: 'early' })
- * @example
- * // time, dir and anchor combined: 1/16 is a *slower* roll than the 1/32
- * // default (more time between notes), rolling down and landing on the beat
- * note("[c3,eb3,g3,c4]").rolled({ time: 1/16, dir: 'down', anchor: 'early' })
+ * chord("<Am7 Dm7 G7 C^7>").voicing()
+ *   .rolled({ time: 1/32, dir: 'up', anchor: 'late' })
+ *   .s("piano")
  */
 Pattern.prototype.rolled = function (options) {
   let time = 1 / 32;
