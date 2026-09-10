@@ -62,7 +62,7 @@ import { log, logValues } from '../pattern.mjs';
 
 import { steady } from '../signal.mjs';
 
-import { n, s } from '../controls.mjs';
+import { n, s, note } from '../controls.mjs';
 
 const st = (begin, end) => new State(ts(begin, end));
 const ts = (begin, end) => new TimeSpan(Fraction(begin), Fraction(end));
@@ -612,6 +612,66 @@ describe('Pattern', () => {
           .firstCycle()
           .map((a) => a.value),
       ).toStrictEqual(['a', 'b', 'c', 'a', 'b', 'c', 'a', 'b']);
+    });
+  });
+  describe('rolled()', () => {
+    const chordPat = () => stack(note('c3'), note('eb3'), note('g3'));
+    const shape = (pat) =>
+      pat
+        .firstCycle()
+        .sort((a, b) => a.value.note.localeCompare(b.value.note))
+        .map((h) => ({ note: h.value.note, begin: h.part.begin.toFraction() }));
+
+    it('defaults to an upward roll starting on the beat', () => {
+      expect(shape(chordPat().rolled())).toStrictEqual([
+        { note: 'c3', begin: '0' },
+        { note: 'eb3', begin: '1/32' },
+        { note: 'g3', begin: '1/16' },
+      ]);
+    });
+
+    it('down rolls from the top note', () => {
+      expect(shape(chordPat().rolled({ dir: 'down' }))).toStrictEqual([
+        { note: 'c3', begin: '1/16' },
+        { note: 'eb3', begin: '1/32' },
+        { note: 'g3', begin: '0' },
+      ]);
+    });
+
+    it('anchor "early" lands the last note of the roll on the beat', () => {
+      expect(shape(chordPat().rolled({ anchor: 'early' }))).toStrictEqual([
+        { note: 'c3', begin: '-1/16' },
+        { note: 'eb3', begin: '-1/32' },
+        { note: 'g3', begin: '0' },
+      ]);
+    });
+
+    it('accepts a bare number as shorthand for time', () => {
+      expect(shape(chordPat().rolled(1 / 16))).toStrictEqual([
+        { note: 'c3', begin: '0' },
+        { note: 'eb3', begin: '1/16' },
+        { note: 'g3', begin: '1/8' },
+      ]);
+    });
+
+    it('combines dir and time in the options object', () => {
+      expect(shape(chordPat().rolled({ dir: 'down', time: 1 / 16 }))).toStrictEqual([
+        { note: 'c3', begin: '1/8' },
+        { note: 'eb3', begin: '1/16' },
+        { note: 'g3', begin: '0' },
+      ]);
+    });
+
+    it('leaves a single note unchanged', () => {
+      expect(shape(note('c3').rolled())).toStrictEqual([{ note: 'c3', begin: '0' }]);
+    });
+
+    it('random keeps the same 1/32 spacing as up, just shuffles which note gets which slot', () => {
+      for (let i = 0; i < 20; i++) {
+        const haps = chordPat().rolled({ dir: 'random' }).firstCycle();
+        expect(haps.map((h) => h.value.note).sort()).toStrictEqual(['c3', 'eb3', 'g3']);
+        expect(haps.map((h) => h.part.begin.toFraction()).sort()).toStrictEqual(['0', '1/16', '1/32'].sort());
+      }
     });
   });
   describe('rev()', () => {

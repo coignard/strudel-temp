@@ -199,6 +199,12 @@ export const rootNotes = register('rootNotes', function (octave, pat) {
  * @returns Pattern
  * @example
  * n("0 1 2 3").chord("<C Am F G>").voicing()
+ * @example
+ * // roll the voiced chords into a strum, bass note first (see .rolled())
+ * chord("<Am C D F>").voicing().rolled()
+ * @example
+ * // roll slower (1/16 of a cycle between notes, vs. the 1/32 default) and from the top note down
+ * chord("<Am C D F>").voicing().rolled({ dir: 'down', time: 1/16 })
  */
 export const voicing = register('voicing', function (pat) {
   return pat

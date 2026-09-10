@@ -1006,6 +1006,136 @@ export const arp = register(
   false,
 );
 
+// randomly permutes an array (Fisher-Yates), used by rolled()'s 'random' direction so the
+// roll order comes out differently each time the pattern is triggered. Unlike Strudel's other
+// randomness helpers (rand, irand, ...) this is intentionally not seeded by time/cycle position.
+function rollShuffle(arr) {
+  const shuffled = arr.slice();
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
+// extracts a sortable pitch from a hap value, falling back to 0 for values that
+// aren't note names/numbers (e.g. sample names), so non-pitched stacks don't crash
+function rollPitch(value) {
+  const raw = value?.note ?? value?.n ?? value;
+  try {
+    return parseNumeral(raw);
+  } catch {
+    return 0;
+  }
+}
+
+// per-position delay rank (0 = no delay, higher = more delay) for each of the n
+// notes in a chord, ordered ascending by pitch, according to the roll direction
+function rollRanks(n, dir) {
+  const idx = [...Array(n).keys()];
+  switch (dir) {
+    case 'down':
+      return idx.map((i) => n - 1 - i);
+    case 'in':
+      return idx.map((i) => Math.min(i, n - 1 - i));
+    case 'out': {
+      const center = (n - 1) / 2;
+      return idx.map((i) => Math.abs(i - center));
+    }
+    case 'random':
+      // same set of ranks as 'up' (so the same 1/32-style spacing is kept), just shuffled
+      return rollShuffle(idx);
+    case 'up':
+    default:
+      return idx;
+  }
+}
+
+// re-times one group of congruent (same span = same chord) haps into a roll
+function rollGroup(haps, time, dir, anchor) {
+  const n = haps.length;
+  if (n <= 1) {
+    return haps;
+  }
+  const sorted = haps
+    .map((hap, i) => ({ hap, i, pitch: rollPitch(hap.value) }))
+    .sort((a, b) => a.pitch - b.pitch || a.i - b.i);
+  const ranks = rollRanks(n, dir);
+  const maxRank = Math.max(...ranks);
+  return sorted.map(({ hap }, sortedIndex) => {
+    const rank = ranks[sortedIndex];
+    // anchor 'late': the roll starts on the beat (rank 0 = unshifted).
+    // anchor 'early': the roll ends on the beat (highest rank = unshifted), so
+    // every other note is pulled backward in time instead of pushed forward.
+    const delta = anchor === 'early' ? rank - maxRank : rank;
+    if (delta === 0) {
+      return hap;
+    }
+    const offset = time.mul(delta);
+    return hap.withSpan((span) => span.withTime((t) => t.add(offset)));
+  });
+}
+
+function rollHaps(haps, time, dir, anchor) {
+  return groupHapsBy(congruent, haps).flatMap((group) => rollGroup(group, time, dir, anchor));
+}
+
+/**
+ * Rolls stacked/chord notes into a strum: instead of triggering every note of a
+ * chord at once, each note's onset is staggered by a multiple of `time` (a
+ * fraction of a cycle, defaulting to 1/32), while each note keeps its own
+ * duration (so later notes may ring past the chord's original end, like a
+ * strummed instrument).
+ *
+ * Accepts either a plain delay time (a number or pattern, e.g. `.rolled(1/16)`
+ * or `.rolled("<0.03 0.06>")` - note mini-notation uses `/` for the slow
+ * operator, not division, so patterned fraction-of-a-cycle values must be
+ * written as decimals), or an options object `{ time, dir, anchor }`:
+ * - `dir`: `'up'` (default, rolls from the bass upward), `'down'` (rolls from
+ *   the top note downward), `'in'` (outer notes first, rolling inward), `'out'`
+ *   (middle note(s) first, rolling outward), or `'random'` (keeps the same
+ *   spacing between notes as `'up'`, but shuffles which note plays in which
+ *   slot - differently each time the chord is triggered).
+ * - `anchor`: `'late'` (default) - the roll starts on the beat, later notes in
+ *   the `dir` order are delayed after it - or `'early'` - the roll ends on the
+ *   beat (the last note in the `dir` order lands exactly on it), earlier notes
+ *   anticipate it. `dir: 'up', anchor: 'early'` is the classic harp/guitar
+ *   upward roll, where the top note lands precisely on the beat.
+ * @name rolled
+ * @memberof Pattern
+ * @tags temporal
+ * @example
+ * note("<[c3,eb3,g3] [c4,eb3,g3] [c4,eb4,g3] [c4,eb4,g4]>").rolled()
+ * @example
+ * note("[c3,eb3,g3]").rolled({ dir: 'down', anchor: 'early' })
+ * @example
+ * // time, dir and anchor combined: 1/16 is a *slower* roll than the 1/32
+ * // default (more time between notes), rolling down and landing on the beat
+ * note("[c3,eb3,g3,c4]").rolled({ time: 1/16, dir: 'down', anchor: 'early' })
+ */
+Pattern.prototype.rolled = function (options) {
+  let time = 1 / 32;
+  let dir = 'up';
+  let anchor = 'late';
+  if (options != null) {
+    if (typeof options === 'object' && !isPattern(options) && !isFraction(options) && !Array.isArray(options)) {
+      time = options.time ?? time;
+      dir = options.dir ?? dir;
+      anchor = options.anchor ?? anchor;
+    } else {
+      time = options;
+    }
+  }
+  const pat = this;
+  if (typeof time === 'number' || isFraction(time)) {
+    return pat.withHaps((haps) => rollHaps(haps, Fraction(time), dir, anchor));
+  }
+  // string (mini-notation) or Pattern => the delay time itself can vary per cycle
+  return reify(time)
+    .fmap((t) => pat.withHaps((haps) => rollHaps(haps, Fraction(t), dir, anchor)))
+    .innerJoin();
+};
+
 /*
  * Takes a time duration followed by one or more patterns, and shifts the given patterns in time, so they are
  * distributed equally over the given time duration. They are then combined with the pattern 'weave' is called on, after it has been stretched out (i.e. slowed down by) the time duration.

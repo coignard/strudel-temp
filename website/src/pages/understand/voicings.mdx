@@ -178,6 +178,61 @@ The `chord` and `voicing` functions can be used to automate that:
 Here we're also using chord symbols but the voicings will be automatically generated with smooth `voice leading`, minimizing jumps.
 It is inspired by the way a piano or guitar player would pick chords to accompany a song.
 
+## Rolling Chords
+
+Instead of triggering every note of a chord at the exact same time, you can `roll` it into a strum,
+like a guitar or harp would. `.rolled()` staggers the onset of each note in a chord by a small
+delay (1/32 of a cycle by default), while every note keeps its own duration:
+
+<MiniRepl client:visible tune={`chord("<Am C D F Am E Am E>").voicing().rolled().room(.5)`} punchcard />
+
+`.rolled()` also works directly on stacked/bracketed notes, without going through `chord`/`voicing` at all:
+
+<MiniRepl
+  client:visible
+  tune={`note("<[c3,eb3,g3] [c4,eb3,g3] [c4,eb4,g3] [c4,eb4,g4]>").rolled()`}
+  punchcard
+/>
+
+You can change the delay between notes by passing a number of cycles (here, a slower 1/16 -
+more time passes between each note than the 1/32 default):
+
+<MiniRepl client:visible tune={`chord("<Am C D F>").voicing().rolled(1/16).room(.5)`} punchcard />
+
+For more control, pass an options object with `dir`, `anchor` and `time`:
+
+- `dir`: `up` (default, rolls from the bass upward), `down` (rolls from the top note downward),
+  `in` (outer notes first, rolling inward), `out` (middle note(s) first, rolling outward), or
+  `random` (keeps the same spacing between notes as `up`, but shuffles which note lands in which
+  slot - differently every time the chord is triggered).
+- `anchor`: `late` (default) - the roll starts exactly on the beat, later notes in the roll are
+  delayed after it - or `early` - the roll ends exactly on the beat, earlier notes anticipate it.
+  `{ dir: 'up', anchor: 'early' }` is the classic harp/guitar upward roll, where the top note lands
+  precisely on the beat.
+
+<MiniRepl
+  client:visible
+  tune={`chord("<Am C D F>").voicing().rolled({ dir: 'down', anchor: 'early' }).room(.5)`}
+  punchcard
+/>
+
+All three options can be combined - here's the same downward, on-the-beat-ending roll, but
+slowed down to 1/16 between notes:
+
+<MiniRepl
+  client:visible
+  tune={`chord("<Am C D F>").voicing().rolled({ dir: 'down', anchor: 'early', time: 1/16 }).room(.5)`}
+  punchcard
+/>
+
+And here's `random`, re-run a few times to hear the note order change on each trigger:
+
+<MiniRepl
+  client:visible
+  tune={`chord("<Am C D F>").voicing().rolled({ dir: 'random' }).room(.5)`}
+  punchcard
+/>
+
 ## Voicing Dictionaries
 
 The voicing function internally uses so called `voicing dictionaries`, which can also be customized:
