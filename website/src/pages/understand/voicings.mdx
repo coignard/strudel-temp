@@ -188,11 +188,7 @@ delay (1/32 of a cycle by default), while every note keeps its own duration:
 
 `.rolled()` also works directly on stacked/bracketed notes, without going through `chord`/`voicing` at all:
 
-<MiniRepl
-  client:visible
-  tune={`note("<[c3,eb3,g3] [c4,eb3,g3] [c4,eb4,g3] [c4,eb4,g4]>").rolled()`}
-  punchcard
-/>
+<MiniRepl client:visible tune={`note("<[c3,eb3,g3] [c4,eb3,g3] [c4,eb4,g3] [c4,eb4,g4]>").rolled()`} punchcard />
 
 You can change the delay between notes by passing a number of cycles (here, a slower 1/16 -
 more time passes between each note than the 1/32 default):
@@ -227,11 +223,7 @@ slowed down to 1/16 between notes:
 
 And here's `random`, re-run a few times to hear the note order change on each trigger:
 
-<MiniRepl
-  client:visible
-  tune={`chord("<Am C D F>").voicing().rolled({ dir: 'random' }).room(.5)`}
-  punchcard
-/>
+<MiniRepl client:visible tune={`chord("<Am C D F>").voicing().rolled({ dir: 'random' }).room(.5)`} punchcard />
 
 ## Voicing Dictionaries
 
