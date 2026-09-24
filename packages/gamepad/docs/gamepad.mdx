@@ -98,7 +98,7 @@ $: note("c4 d3 a3 e3").sound("sawtooth")
 
 ### Button Sequences
 
-You can define button sequences to trigger specific actions, like playing a sound when a sequence is detected.
+You can define button sequences to trigger specific actions, like playing a sound when a sequence is detected. Each press of a sequence must follow the previous one within a time window — 2 seconds by default, or a custom number of seconds passed as the second argument — and the match stays active for that window after the last press. Watch the "recent presses" log in the display above to see what strudel registers as you enter a sequence.
 
 <MiniRepl client:idle tune={`const gp = gamepad(0)
 setcpm(120)
@@ -110,9 +110,12 @@ const HADOUKEN = [
 ]
 const KONAMI = 'uuddlrlrba' //Konami Code ↑↑↓↓←→←→BA
 
-// Check butto-n sequence (returns 1 while detected, 0 when not within last 1 second)
+// Check button sequence (returns 1 for the duration of the window once detected)
 $: s("free_hadouken -").slow(2)
 .mask(gp.btnSequence(HADOUKEN)).room(1)
+
+// a bigger window allows slower presses and keeps the gate open longer
+$: s("hh\*8").mask(gp.btnSequence(KONAMI, 8))
 
 // hadouken.wav by Syna-Max
 //https://freesound.org/people/Syna-Max/sounds/67674/

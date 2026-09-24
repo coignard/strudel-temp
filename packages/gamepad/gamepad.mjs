@@ -28,11 +28,12 @@ export const buttonMap = {
   right: 15,
 };
 
-class ButtonSequenceDetector {
+export class ButtonSequenceDetector {
   constructor(timeWindow = 1000) {
     this.sequence = [];
     this.timeWindow = timeWindow;
     this.lastInputTime = 0;
+    this.maxLength = 32;
     this.buttonStates = Array(16).fill(0); // Track previous state of each button
     // Button mapping for character inputs
   }
@@ -42,11 +43,6 @@ class ButtonSequenceDetector {
 
     // Only add input on button press (rising edge)
     if (buttonValue === 1 && this.buttonStates[buttonIndex] === 0) {
-      // Clear sequence if too much time has passed
-      if (currentTime - this.lastInputTime > this.timeWindow) {
-        this.sequence = [];
-      }
-
       // Store the button name instead of index
       const buttonName = Object.keys(buttonMap).find((key) => buttonMap[key] === buttonIndex) || buttonIndex.toString();
 
@@ -57,22 +53,37 @@ class ButtonSequenceDetector {
 
       this.lastInputTime = currentTime;
 
-      //console.log(this.sequence);
-      // Keep only inputs within the time window
-      this.sequence = this.sequence.filter((entry) => currentTime - entry.timestamp <= this.timeWindow);
+      // keep the buffer bounded; entry expiry is handled per-check in checkSequence
+      if (this.sequence.length > this.maxLength) {
+        this.sequence = this.sequence.slice(-this.maxLength);
+      }
     }
 
     // Update button state
     this.buttonStates[buttonIndex] = buttonValue;
   }
 
-  checkSequence(targetSequence) {
+  checkSequence(targetSequence, timeWindow = this.timeWindow) {
     if (!Array.isArray(targetSequence) && typeof targetSequence !== 'string') {
       console.error('ButtonSequenceDetector: targetSequence must be an array or string');
       return 0;
     }
 
-    if (this.sequence.length < targetSequence.length) return 0;
+    const lastInputs = this.sequence.slice(-targetSequence.length);
+    if (lastInputs.length < targetSequence.length) return 0;
+
+    // each press must follow the previous one within the time window, and the
+    // match stays active for the window after the last press — so steady
+    // sequences count even if they take longer than the window in total
+    const currentTime = Date.now();
+    if (currentTime - lastInputs[lastInputs.length - 1].timestamp > timeWindow) {
+      return 0;
+    }
+    for (let i = 1; i < lastInputs.length; i++) {
+      if (lastInputs[i].timestamp - lastInputs[i - 1].timestamp > timeWindow) {
+        return 0;
+      }
+    }
 
     // Convert string input to array if needed
     const sequence =
@@ -80,13 +91,9 @@ class ButtonSequenceDetector {
         ? targetSequence.toLowerCase().split('')
         : targetSequence.map((s) => s.toString().toLowerCase());
 
-    //console.log(this.sequence);
-
-    // Get the last n inputs where n is the target sequence length
-    const lastInputs = this.sequence.slice(-targetSequence.length).map((entry) => entry.input);
-
     // Compare sequences
-    return lastInputs.every((input, index) => {
+    return lastInputs.every((entry, index) => {
+      const input = entry.input;
       const target = sequence[index];
       // Check if either the input matches directly or they refer to the same button in the map
       return (
@@ -154,7 +161,10 @@ export const gamepad = (index = 0) => {
   const handler = new GamepadHandler(index);
   const sequenceDetector = new ButtonSequenceDetector(2000);
 
-  // Base signal that polls gamepad state and handles sequence detection
+  // Base signal that polls gamepad state and handles sequence detection.
+  // Haps are marked as 'live' in their context so that masks and control
+  // params derived from it are resampled at trigger time instead of being
+  // frozen at query time
   const baseSignal = signal((t) => {
     handler.poll();
     const axes = handler.getAxes();
@@ -200,9 +210,8 @@ export const gamepad = (index = 0) => {
       // Direct button value pattern (no longer needs to call addInput)
       const btn = baseSignal.fmap((state) => state.buttons[i]);
 
-      // Button toggle pattern with persistent state
-      const toggle = baseSignal.fmap((state) => {
-        const currentState = state.buttons[i];
+      const toggleValue = () => {
+        const currentState = handler.getButtons()[i];
         const buttonState = gamepadStates.get(stateKey);
 
         if (currentState === 1 && buttonState.lastButtonState === 0) {
@@ -212,14 +221,20 @@ export const gamepad = (index = 0) => {
 
         buttonState.lastButtonState = currentState;
         return buttonState.toggleState;
-      });
+      };
+
+      // Button toggle pattern with persistent state
+      const toggle = baseSignal.fmap(toggleValue);
 
       return { value: btn, toggle };
     });
 
-  // Create sequence checker pattern
-  const btnSequence = (sequence) => {
-    return baseSignal.fmap(() => sequenceDetector.checkSequence(sequence));
+  // Create sequence checker pattern. `seconds` optionally sets how long the
+  // sequence may take to enter (and how long it stays active once matched),
+  // defaulting to 2 seconds
+  const btnSequence = (sequence, seconds) => {
+    const check = () => sequenceDetector.checkSequence(sequence, seconds === undefined ? undefined : seconds * 1000);
+    return baseSignal.fmap(check);
   };
   const checkSequence = btnSequence;
   const btnSeq = btnSequence;
