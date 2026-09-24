@@ -341,9 +341,16 @@ export class StrudelMirror {
       console.warn('first frame could not be painted');
     }
   }
-  async evaluate(autostart = true) {
+  async evaluate(autostart = true, defer = false) {
     this.flash();
-    await this.repl.evaluate(this.code, autostart);
+    await this.repl.evaluate(this.code, autostart, defer);
+  }
+
+  // evaluates the code, letting the new pattern take over at the start of the
+  // next cycle when the repl is already running
+  async evaluateAtNextCycle(autostart = true) {
+    this.flash();
+    await this.repl.evaluate(this.code, autostart, true);
   }
 
   async stop() {

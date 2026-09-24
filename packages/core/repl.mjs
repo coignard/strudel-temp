@@ -217,9 +217,13 @@ export function repl({
     return pat;
   }
 
-  const setPattern = async (pattern, autostart = true) => {
+  const setPattern = async (pattern, autostart = true, defer = false) => {
     pattern = editPattern?.(pattern) || pattern;
-    await scheduler.setPattern(pattern, autostart);
+    if (defer && scheduler.queuePattern) {
+      await scheduler.queuePattern(pattern, autostart);
+    } else {
+      await scheduler.setPattern(pattern, autostart);
+    }
     exposeSchedulerPattern(pattern);
     return pattern;
   };
@@ -399,10 +403,12 @@ export function repl({
     });
   };
 
-  const evaluate = async (code, autostart = true) => {
+  let evalCount = 0;
+  const evaluate = async (code, autostart = true, defer = false) => {
     if (!code) {
       throw new Error('no code to evaluate');
     }
+    const evalId = ++evalCount;
     try {
       updateState({ code, pending: true });
       await injectPatternMethods();
@@ -419,10 +425,16 @@ export function repl({
 
       let { pattern, meta } = await _evaluate(code, transpiler, transpilerOptions);
 
+      if (evalId !== evalCount) {
+        // a newer evaluation was started while this one was running, so its
+        // result would be stale
+        return;
+      }
+
       pattern = applyPatternTransforms(pattern);
 
       logger(`[eval] code updated`);
-      pattern = await setPattern(pattern, autostart);
+      pattern = await setPattern(pattern, autostart, defer);
       updateState({
         miniLocations: meta?.miniLocations || [],
         widgets: meta?.widgets || [],
@@ -448,6 +460,7 @@ export function repl({
     if (!code) {
       throw new Error('no code to evaluate');
     }
+    evalCount++; // invalidate in-flight full evaluations
     try {
       updateState({ code, pending: true });
       await injectPatternMethods();
