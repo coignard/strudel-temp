@@ -159,7 +159,7 @@ export function useReplContext() {
       }
       editor.setCode(code);
       setDocumentTitle(code);
-      logger(`Welcome to Strudel! ${msg} Press play or hit ctrl+enter to run it!`, 'highlight');
+      logger(`Welcome to Strudel! ${msg} Press play or hit ctrl+enter (cmd+enter on macOS) to run it!`, 'highlight');
     });
 
     editorRef.current = editor;

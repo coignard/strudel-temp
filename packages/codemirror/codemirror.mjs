@@ -83,6 +83,15 @@ export function initEditor({ initialCode = '', onChange, onEvaluate, onStop, roo
   );
 
   initTheme(settings.theme);
+  const evaluateKey = () => {
+    // issue with referencing settings, this works more reliably
+    if (strudelMirror?.isBlockBasedEvalEnabled) {
+      evalBlock(strudelMirror);
+      return true;
+    } else {
+      return onEvaluate?.();
+    }
+  };
   let state = EditorState.create({
     doc: initialCode,
     extensions: [
@@ -106,29 +115,24 @@ export function initEditor({ initialCode = '', onChange, onEvaluate, onStop, roo
         keymap.of([
           {
             key: 'Ctrl-Enter',
-            run: () => {
-              // issue with referencing settings, this works more reliably
-              if (strudelMirror?.isBlockBasedEvalEnabled) {
-                evalBlock(strudelMirror);
-                return true;
-              } else {
-                return onEvaluate?.();
-              }
-            },
+            run: evaluateKey,
+          },
+          {
+            // Ctrl+Enter opens the context menu in Firefox on macOS before the
+            // keydown reaches the editor, so Cmd+Enter is needed there
+            mac: 'Cmd-Enter',
+            run: evaluateKey,
           },
           {
             key: 'Alt-Enter',
-            run: () => {
-              if (strudelMirror?.isBlockBasedEvalEnabled) {
-                evalBlock(strudelMirror);
-                return true;
-              } else {
-                return onEvaluate?.();
-              }
-            },
+            run: evaluateKey,
           },
           {
             key: 'Ctrl-.',
+            run: () => onStop?.(),
+          },
+          {
+            mac: 'Cmd-.',
             run: () => onStop?.(),
           },
           {
