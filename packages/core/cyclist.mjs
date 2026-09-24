@@ -29,6 +29,7 @@ export class Cyclist {
     this.getTime = getTime; // get absolute time
     this.num_cycles_at_cps_change = 0;
     this.seconds_at_cps_change; // clock phase when cps was changed
+    this.queuedPattern = null; // pattern to swap in at the next cycle boundary
     this.onToggle = onToggle;
     this.latency = latency; // fixed trigger time offset
     this.clock = createClock(
@@ -57,7 +58,7 @@ export class Cyclist {
           }
 
           // query the pattern for events
-          const haps = this.pattern.queryArc(begin, end, { _cps: this.cps, cyclist: 'cyclist' });
+          const haps = this.queryArc(begin, end);
 
           haps.forEach((hap) => {
             if (hap.hasOnset()) {
@@ -86,6 +87,36 @@ export class Cyclist {
       setInterval,
       clearInterval,
     );
+  }
+  // queries haps in the given arc, swapping in a queued pattern as soon as
+  // the arc reaches the next cycle boundary
+  queryArc(begin, end) {
+    const state = { _cps: this.cps, cyclist: 'cyclist' };
+    if (!this.queuedPattern) {
+      return this.pattern.queryArc(begin, end, state);
+    }
+    const eps = 1e-4;
+    const nextCycle = Math.ceil(begin - eps);
+    if (nextCycle >= end) {
+      // the next cycle boundary is not inside this arc yet
+      return this.pattern.queryArc(begin, end, state);
+    }
+    let haps = [];
+    if (nextCycle > begin + eps) {
+      // the boundary is inside this arc: finish the current cycle on the old pattern
+      haps = this.pattern.queryArc(begin, nextCycle, state);
+    }
+    this.pattern = this.queuedPattern;
+    this.queuedPattern = null;
+    return haps.concat(this.pattern.queryArc(Math.max(begin, nextCycle), end, state));
+  }
+  // sets a pattern that becomes active at the start of the next cycle
+  async queuePattern(pat, autostart = false) {
+    if (!this.started) {
+      await this.setPattern(pat, autostart);
+      return;
+    }
+    this.queuedPattern = pat;
   }
   now() {
     if (!this.started) {
@@ -118,9 +149,11 @@ export class Cyclist {
     logger('[cyclist] stop');
     this.clock.stop();
     this.lastEnd = 0;
+    this.queuedPattern = null;
     this.setStarted(false);
   }
   async setPattern(pat, autostart = false) {
+    this.queuedPattern = null;
     this.pattern = pat;
     if (autostart && !this.started) {
       await this.start();

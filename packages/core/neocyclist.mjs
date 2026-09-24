@@ -38,7 +38,7 @@ export class NeoCyclist {
       if (this.started === false) {
         return;
       }
-      const haps = this.pattern.queryArc(begin, end, { _cps: this.cps, cyclist: 'neocyclist' });
+      const haps = this.queryArc(begin, end);
       haps.forEach((hap) => {
         if (hap.hasOnset()) {
           const timeUntilTrigger = cycleToSeconds(hap.whole.begin - this.cycle, this.cps);
@@ -67,6 +67,36 @@ export class NeoCyclist {
     this.worker.port.postMessage({ type, payload, id: this.id });
   }
 
+  // queries haps in the given arc, swapping in a queued pattern as soon as
+  // the arc reaches the next cycle boundary
+  queryArc(begin, end) {
+    const state = { _cps: this.cps, cyclist: 'neocyclist' };
+    if (!this.queuedPattern) {
+      return this.pattern.queryArc(begin, end, state);
+    }
+    const eps = 1e-4;
+    const nextCycle = Math.ceil(begin - eps);
+    if (nextCycle >= end) {
+      // the next cycle boundary is not inside this arc yet
+      return this.pattern.queryArc(begin, end, state);
+    }
+    let haps = [];
+    if (nextCycle > begin + eps) {
+      // the boundary is inside this arc: finish the current cycle on the old pattern
+      haps = this.pattern.queryArc(begin, nextCycle, state);
+    }
+    this.pattern = this.queuedPattern;
+    this.queuedPattern = null;
+    return haps.concat(this.pattern.queryArc(Math.max(begin, nextCycle), end, state));
+  }
+  // sets a pattern that becomes active at the start of the next cycle
+  queuePattern(pat, autostart = false) {
+    if (!this.started) {
+      this.setPattern(pat, autostart);
+      return;
+    }
+    this.queuedPattern = pat;
+  }
   now() {
     const gap = (this.getTime() - this.time_at_last_tick_message) * this.cps;
     return this.cycle + gap;
@@ -88,10 +118,12 @@ export class NeoCyclist {
   }
   stop() {
     logger('[cyclist] stop');
+    this.queuedPattern = null;
     this.collator.reset();
     this.setStarted(false);
   }
   setPattern(pat, autostart = false) {
+    this.queuedPattern = null;
     this.pattern = pat;
     if (autostart && !this.started) {
       this.start();
