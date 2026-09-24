@@ -98,6 +98,17 @@ export function MiniRepl({
   const editorRef = useRef();
   const containerRef = useRef();
   const client = useClient();
+  const [autoUpdate, setAutoUpdate] = useState(false);
+
+  // in auto update mode, dirty code is picked up and activated at the start of
+  // the next cycle, so no ctrl+enter is needed
+  useEffect(() => {
+    if (!autoUpdate || !started || !isDirty) {
+      return;
+    }
+    const timeout = setTimeout(() => editorRef.current?.evaluateAtNextCycle(false), 700);
+    return () => clearTimeout(timeout);
+  }, [autoUpdate, started, isDirty, replState.code]);
 
   const [tuneIndex, setTuneIndex] = useState(0);
   const changeTune = (index) => {
@@ -135,6 +146,18 @@ export function MiniRepl({
               onClick={() => editorRef.current?.evaluate()}
             >
               <Icon type="refresh" />
+            </button>
+            <button
+              className={cx(
+                'w-16 flex items-center justify-center p-1 text-foreground border-lineHighlight cursor-pointer',
+                autoUpdate ? 'bg-background' : 'bg-lineHighlight hover:bg-background',
+              )}
+              aria-label="auto update at next cycle"
+              title="auto update: apply changes at the start of the next cycle"
+              aria-pressed={autoUpdate}
+              onClick={() => setAutoUpdate((on) => !on)}
+            >
+              <Icon type="repeat" />
             </button>
           </div>
           {tunes && (

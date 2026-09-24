@@ -1,4 +1,4 @@
-import { Bars3Icon, PlayIcon, StopIcon, XMarkIcon } from '@heroicons/react/16/solid';
+import { ArrowPathIcon, Bars3Icon, PlayIcon, StopIcon, XMarkIcon } from '@heroicons/react/16/solid';
 import cx from '@src/cx.mjs';
 import { StrudelIcon } from '@src/repl/components/icons/StrudelIcon';
 import { useSettings, setIsZen, setIsPanelOpened, setActiveFooter as setTab } from '../../../settings.mjs';
@@ -122,7 +122,17 @@ export function Footer({ context, isEmbedded = false }) {
 }
 
 function MainMenu({ context, isEmbedded = false, className }) {
-  const { started, pending, isDirty, activeCode, handleTogglePlay, handleEvaluate, handleShare } = context;
+  const {
+    started,
+    pending,
+    isDirty,
+    activeCode,
+    handleTogglePlay,
+    handleEvaluate,
+    handleShare,
+    autoUpdate,
+    handleToggleAutoUpdate,
+  } = context;
   const { isCSSAnimationDisabled } = useSettings();
   return (
     <div className={cx('flex text-sm max-w-full shrink-0 overflow-hidden text-foreground px-2 h-10', className)}>
@@ -142,6 +152,18 @@ function MainMenu({ context, isEmbedded = false, className }) {
         className={cx('flex items-center space-x-1 px-2', !isDirty || !activeCode ? 'opacity-50' : 'hover:opacity-50')}
       >
         {!isEmbedded && <span>update</span>}
+      </button>
+      <button
+        onClick={handleToggleAutoUpdate}
+        title="auto update: apply changes at the start of the next cycle"
+        aria-pressed={autoUpdate}
+        className={cx(
+          'flex items-center space-x-1 px-2 rounded',
+          autoUpdate ? 'bg-background hover:opacity-50' : 'opacity-50 hover:opacity-100',
+        )}
+      >
+        <ArrowPathIcon className="w-4 h-4" />
+        {!isEmbedded && <span>auto</span>}
       </button>
       {!isEmbedded && (
         <button

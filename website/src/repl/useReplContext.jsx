@@ -169,6 +169,17 @@ export function useReplContext() {
   const { started, isDirty, error, activeCode, pending } = replState;
   const editorRef = useRef();
   const containerRef = useRef();
+  const [autoUpdate, setAutoUpdate] = useState(false);
+
+  // in auto update mode, dirty code is picked up and activated at the start of
+  // the next cycle, so no ctrl+enter is needed
+  useEffect(() => {
+    if (!autoUpdate || !started || !isDirty) {
+      return;
+    }
+    const timeout = setTimeout(() => editorRef.current?.evaluateAtNextCycle(false), 700);
+    return () => clearTimeout(timeout);
+  }, [autoUpdate, started, isDirty, replState.code]);
 
   // this can be simplified once SettingsTab has been refactored to change codemirrorSettings directly!
   // this will be the case when the main repl is being replaced
@@ -265,6 +276,8 @@ export function useReplContext() {
     pending,
     isDirty,
     activeCode,
+    autoUpdate,
+    handleToggleAutoUpdate: () => setAutoUpdate((on) => !on),
     handleTogglePlay,
     handleUpdate,
     handleShuffle,
