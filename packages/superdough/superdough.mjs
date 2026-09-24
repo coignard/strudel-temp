@@ -24,7 +24,8 @@ import {
 } from './helpers.mjs';
 import { map } from 'nanostores';
 import { logger } from './logger.mjs';
-import { connectLFO, connectEnvelope, connectBusModulator } from './modulators.mjs';
+import { connectLFO, connectEnvelope, connectBusModulator, getTargetParamsForControl } from './modulators.mjs';
+import { getSuperdoughControlTargets } from './superdoughdata.mjs';
 import { getSampleBufferSource, loadBuffer } from './sampler.mjs';
 import { getAudioContext } from './audioContext.mjs';
 import { SuperdoughAudioController } from './superdoughoutput.mjs';
@@ -566,6 +567,7 @@ export const superdough = async (value, t, hapDuration, cps = 0.5, cycle = 0.5) 
 
   // get source AudioNode
   let sourceNode;
+  let soundHandle;
   if (source) {
     sourceNode = source(t, value, hapDuration, cps);
     nodes.main['source'] = [sourceNode];
@@ -583,7 +585,7 @@ export const superdough = async (value, t, hapDuration, cps = 0.5, cycle = 0.5) 
         endWithRelease,
       );
 
-    const soundHandle = await onTrigger(t, value, onEnded, cps);
+    soundHandle = await onTrigger(t, value, onEnded, cps);
 
     if (soundHandle) {
       sourceNode = soundHandle.node;
@@ -1047,6 +1049,25 @@ export const superdough = async (value, t, hapDuration, cps = 0.5, cycle = 0.5) 
       }
     }
   });
+
+  // lets callers modulate the sounding node's params while it plays,
+  // e.g. live control inputs (gamepad axes) that change mid-note
+  const controlTargets = getSuperdoughControlTargets();
+  const setControl = (name, value) => {
+    if (!Number.isFinite(value)) {
+      return;
+    }
+    const target = controlTargets[name.split('_')[0]];
+    if (!target || !nodes.main?.[target.node]) {
+      return;
+    }
+    const { targetParams } = getTargetParamsForControl(name, nodes.main);
+    targetParams.forEach((param) => param?.setTargetAtTime(value, ac.currentTime, 0.03));
+  };
+
+  // callers can use the handle to stop or fade out the sound early,
+  // e.g. when a live-gated input (gamepad mask) is released mid-note
+  return { ...(soundHandle ?? {}), nodes, setControl };
 };
 
 export const superdoughTrigger = (t, hap, ct, cps) => {

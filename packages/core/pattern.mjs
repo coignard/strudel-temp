@@ -1245,6 +1245,23 @@ const ALIGNMENT_KEYS = ALIGNMENTS.map((how) => how.toLowerCase());
     };
   }
   // binary composers
+
+  // masks a pattern, either by filtering at query time or, for live input
+  // patterns (e.g. gamepad buttons), by keeping all haps and attaching a
+  // liveGate that resamples the input at trigger time
+  function liveMaskable(pat, args, how) {
+    const maskPat = reify(args[0]);
+    if (isLive(maskPat)) {
+      return pat.withHap((hap) =>
+        hap.setContext({
+          ...hap.context,
+          liveGate: () => (hap.context.liveGate?.() ?? true) && maskPat.queryArc(0, 1).some((h) => h.value),
+        }),
+      );
+    }
+    return pat.keepif[how](...args);
+  }
+
   /**
    * Applies the given structure to the pattern:
    *
@@ -1255,7 +1272,7 @@ const ALIGNMENT_KEYS = ALIGNMENTS.map((how) => how.toLowerCase());
    *   .slow(2)
    */
   Pattern.prototype.struct = function (...args) {
-    return this.keepif.out(...args);
+    return liveMaskable(this, args, 'out');
   };
   Pattern.prototype.structAll = function (...args) {
     return this.keep.out(...args);
@@ -1268,7 +1285,7 @@ const ALIGNMENT_KEYS = ALIGNMENTS.map((how) => how.toLowerCase());
    * note("c [eb,g] d [eb,g]").mask("<1 [0 1]>")
    */
   Pattern.prototype.mask = function (...args) {
-    return this.keepif.in(...args);
+    return liveMaskable(this, args, 'in');
   };
   Pattern.prototype.maskAll = function (...args) {
     return this.keep.in(...args);
@@ -1405,6 +1422,15 @@ export function isPattern(thing) {
   } */
   return is;
 }
+
+// true when the pattern's values are driven by live external input (like a
+// gamepad or the mouse), i.e. they reflect the current input state no matter
+// which timespan is queried. such patterns are marked via context.live, which
+// is inherited through fmap, control params and pattern combinations.
+export const isLive = (pat) =>
+  reify(pat)
+    .queryArc(0, 1)
+    .some((hap) => hap.context?.live);
 
 export function reify(thing) {
   // Turns something into a pattern, unless it's already a pattern

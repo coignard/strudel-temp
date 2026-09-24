@@ -59,7 +59,7 @@ const clampWithWaveShaper = (modulator, min, max) => {
   return { modulator, toCleanup: [shaper, scaleGain] };
 };
 
-const getTargetParamsForControl = (control, nodes, subControl) => {
+export const getTargetParamsForControl = (control, nodes, subControl) => {
   const targetInfo = getControlData(control, subControl);
   if (!targetInfo) {
     errorLogger(

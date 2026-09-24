@@ -5,7 +5,7 @@ This program is free software: you can redistribute it and/or modify it under th
 */
 
 import { logger } from './logger.mjs';
-import { Pattern, pure, register, reify } from './pattern.mjs';
+import { Pattern, pure, register, reify, isLive } from './pattern.mjs';
 
 export function createParam(names) {
   let isMulti = Array.isArray(names);
@@ -45,7 +45,20 @@ export function createParam(names) {
     if (typeof value === 'undefined') {
       return pat.fmap(withVal);
     }
-    return pat.set(reify(value).withValue(withVal));
+    const valuePat = reify(value);
+    const controlPat = valuePat.withValue(withVal);
+    const result = pat.set(controlPat);
+    if (isLive(valuePat)) {
+      // the control value comes from a live input (e.g. a gamepad axis), so it
+      // is resampled at trigger time instead of being frozen at query time
+      return result.withHap((hap) =>
+        hap.setContext({
+          ...hap.context,
+          liveControls: [...(hap.context.liveControls ?? []), controlPat],
+        }),
+      );
+    }
+    return result;
   };
   Pattern.prototype[name] = function (value) {
     return func(value, this);

@@ -215,10 +215,14 @@ if (typeof window !== 'undefined') {
   });
 }
 
-export const mousey = signal(() => _mouseY);
-export const mouseY = signal(() => _mouseY);
-export const mousex = signal(() => _mouseX);
-export const mouseX = signal(() => _mouseX);
+// mouse signals are live inputs: they reflect the current pointer position
+// regardless of the queried timespan, so haps are marked for trigger-time
+// resampling (see isLive in pattern.mjs)
+const liveContext = (context) => ({ ...context, live: true });
+export const mousey = signal(() => _mouseY).withContext(liveContext);
+export const mouseY = signal(() => _mouseY).withContext(liveContext);
+export const mousex = signal(() => _mouseX).withContext(liveContext);
+export const mouseX = signal(() => _mouseX).withContext(liveContext);
 
 // Random number generators
 

@@ -176,7 +176,7 @@ export const gamepad = (index = 0) => {
     });
 
     return { axes, buttons, t };
-  });
+  }).withContext((context) => ({ ...context, live: true }));
 
   // Create axes patterns
   const axes = {

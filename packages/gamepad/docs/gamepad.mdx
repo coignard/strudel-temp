@@ -65,6 +65,8 @@ Once initialized, you can use various gamepad inputs in your patterns. Here are 
 
 You can use button inputs to control different aspects of your music, such as gain or triggering events.
 
+When used with `mask` or `struct`, button presses and releases take effect immediately: pressing a button mid-note starts the currently active note right away, and releasing it cuts the note off — you don't have to wait for the next onset. Axes used as parameters (e.g. `lpf(gp.x1.range(100,4000))`) keep tracking the stick while a note is sounding, so movements modulate the sound continuously instead of waiting for the next note.
+
 <MiniRepl
   client:idle
   tune={`const gp = gamepad(0)

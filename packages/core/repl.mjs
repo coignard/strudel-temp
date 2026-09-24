@@ -27,6 +27,7 @@ export function repl({
   sync = false,
   setInterval,
   clearInterval,
+  setTimeout,
   id,
   mondo = false,
 }) {
@@ -54,10 +55,19 @@ export function repl({
     onUpdateState?.(state);
   };
 
+  let isRunning = false;
   const schedulerOptions = {
-    onTrigger: getTrigger({ defaultOutput, getTime }),
+    onTrigger: getTrigger({
+      defaultOutput,
+      getTime,
+      setTimeout,
+      setInterval,
+      clearInterval,
+      isRunning: () => isRunning,
+    }),
     getTime,
     onToggle: (started) => {
+      isRunning = started;
       updateState({ started });
       setIsStarted(started);
       onToggle?.(started);
@@ -560,12 +570,165 @@ export function repl({
   return { scheduler, evaluate, evaluateBlock, start, stop, pause, setCps, setPattern, setCode, toggle, state };
 }
 
-export const getTrigger =
-  ({ getTime, defaultOutput }) =>
-  async (hap, deadline, duration, cps, t) => {
+export const getTrigger = ({
+  getTime,
+  defaultOutput,
+  setTimeout = globalThis.setTimeout,
+  setInterval = globalThis.setInterval,
+  clearInterval = globalThis.clearInterval,
+  isRunning = () => true,
+}) => {
+  // Haps gated by live inputs (e.g. .mask(gamepad.a)) and haps carrying live
+  // control values (e.g. .lpf(gamepad.x1)) are tracked here, so input changes
+  // between scheduled onsets take effect immediately: a press fires the hap
+  // mid-span, a release cuts the sounding note, and control values are
+  // resampled right before the hap plays
+  const liveHaps = new Set();
+  let liveWatcher;
+  const edge = 0.03; // seconds of leeway around an onset for live decisions
+
+  const resampleLiveControls = (hap) => {
+    const controls = hap.context.liveControls;
+    if (!controls) {
+      return;
+    }
+    for (const controlPat of controls) {
+      const value = controlPat.queryArc(0, 1)[0]?.value;
+      if (value && typeof value === 'object') {
+        hap.value = { ...hap.value, ...value };
+      }
+    }
+  };
+
+  // fades out and stops a single output handle (e.g. a superdough soundHandle)
+  const stopHandle = (handle) => {
+    try {
+      const when = getTime() + 0.01;
+      // custom sources lack a stoppable node, so fall back to the gain stage
+      const gain = handle?.node?.gain ?? handle?.nodes?.main?.gain?.[0]?.gain;
+      gain?.setValueAtTime?.(gain.value, when);
+      gain?.linearRampToValueAtTime?.(0, when + 0.01);
+      handle?.stop?.(when + 0.01);
+    } catch (err) {
+      errorLogger(err, 'getTrigger');
+    }
+  };
+
+  const fireHap = async (entry, at) => {
+    if (entry.firing) {
+      return;
+    }
+    entry.firing = true;
+    entry.sounding = true;
+    const { hap, cps } = entry;
+    try {
+      resampleLiveControls(hap);
+      if (!hap.context.onTrigger || !hap.context.dominantTrigger) {
+        // duration shrinks when a hap is fired mid-span, so a note that is
+        // unmasked halfway through only plays the remainder
+        const handle = await defaultOutput(hap, Math.max(0, at - getTime()), Math.max(0.01, entry.endT - at), cps, at);
+        if (handle) {
+          if (entry.sounding) {
+            entry.handles.push(handle);
+          } else {
+            // the gate closed while the output was still loading
+            stopHandle(handle);
+          }
+        }
+      }
+      if (hap.context.onTrigger) {
+        // call signature of output / onTrigger is different...
+        await hap.context.onTrigger(hap, getTime(), cps, at);
+      }
+    } catch (err) {
+      errorLogger(err, 'getTrigger');
+    } finally {
+      entry.firing = false;
+    }
+  };
+
+  // fades out and stops a sounding live-gated hap, e.g. on button release
+  const cutHap = (entry) => {
+    entry.sounding = false;
+    for (const handle of entry.handles.splice(0)) {
+      stopHandle(handle);
+    }
+  };
+
+  // pushes the current value of live control inputs (e.g. gamepad axes) into
+  // the sounding hap's output, so parameters keep tracking the input mid-note
+  const updateLiveControls = (entry) => {
+    const controls = entry.hap.context.liveControls;
+    if (!controls || !entry.handles.length) {
+      return;
+    }
+    for (const controlPat of controls) {
+      const value = controlPat.queryArc(0, 1)[0]?.value;
+      if (!value || typeof value !== 'object') {
+        continue;
+      }
+      for (const [key, v] of Object.entries(value)) {
+        for (const handle of entry.handles) {
+          handle?.setControl?.(key, v);
+        }
+      }
+    }
+  };
+
+  // polls live inputs between scheduled onsets: a press while the gate is
+  // closed fires the covering hap right away, a release cuts a sounding hap
+  const liveTick = () => {
+    if (!isRunning()) {
+      clearInterval(liveWatcher);
+      liveWatcher = undefined;
+      for (const entry of liveHaps) {
+        cutHap(entry);
+      }
+      liveHaps.clear();
+      return;
+    }
+    const now = getTime();
+    for (const entry of liveHaps) {
+      if (now > entry.endT + 1) {
+        liveHaps.delete(entry);
+        continue;
+      }
+      const open = entry.gate ? !!entry.gate() : true;
+      if (open && !entry.sounding && entry.t <= now + edge && now < entry.endT) {
+        fireHap(entry, Math.max(entry.t, now));
+      } else if (!open && entry.sounding) {
+        cutHap(entry);
+      } else if (entry.sounding) {
+        updateLiveControls(entry);
+      }
+    }
+    if (!liveHaps.size) {
+      clearInterval(liveWatcher);
+      liveWatcher = undefined;
+    }
+  };
+
+  return async (hap, deadline, duration, cps, t) => {
     //   ^ this signature is different from hap.context.onTrigger, as set by Pattern.onTrigger(onTrigger)
     // TODO: get rid of deadline after https://codeberg.org/uzu/strudel/pulls/1004
     try {
+      const gate = hap.context.liveGate;
+      if (typeof gate === 'function' || hap.context.liveControls) {
+        // live haps are decided shortly before they play instead of at query
+        // time, so changes to external inputs after scheduling are picked up
+        const endT = Number.isFinite(t + duration) ? t + duration : t;
+        const entry = { hap, t, endT, cps, gate, sounding: false, handles: [] };
+        liveHaps.add(entry);
+        liveWatcher ??= setInterval(liveTick, 25);
+        const wait = Math.max(0, t - getTime() - edge);
+        setTimeout(() => {
+          if (!isRunning() || !liveHaps.has(entry) || entry.sounding || (gate && !gate())) {
+            return;
+          }
+          fireHap(entry, t);
+        }, wait * 1000);
+        return;
+      }
       if (!hap.context.onTrigger || !hap.context.dominantTrigger) {
         await defaultOutput(hap, deadline, duration, cps, t);
       }
@@ -577,3 +740,4 @@ export const getTrigger =
       errorLogger(err, 'getTrigger');
     }
   };
+};

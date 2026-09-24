@@ -36,7 +36,7 @@ import { useStore } from '@nanostores/react';
 import { prebake } from './prebake.mjs';
 import { getRandomTune, initCode, loadModules, shareCode } from './util.mjs';
 import './Repl.css';
-import { setInterval, clearInterval } from 'worker-timers';
+import { setInterval, clearInterval, setTimeout as workerSetTimeout } from 'worker-timers';
 import { getMetadata } from '../metadata_parser';
 import { debugAudiograph } from './audiograph';
 
@@ -80,6 +80,7 @@ export function useReplContext() {
       getTime,
       setInterval,
       clearInterval,
+      setTimeout: workerSetTimeout,
       transpiler,
       autodraw: false,
       root: containerRef.current,
@@ -169,7 +170,6 @@ export function useReplContext() {
   const { started, isDirty, error, activeCode, pending } = replState;
   const editorRef = useRef();
   const containerRef = useRef();
-
   // this can be simplified once SettingsTab has been refactored to change codemirrorSettings directly!
   // this will be the case when the main repl is being replaced
   const _settings = useStore(settingsMap, { keys: Object.keys(defaultSettings) });

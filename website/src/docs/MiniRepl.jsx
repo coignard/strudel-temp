@@ -9,6 +9,11 @@ import { prebake } from '../repl/prebake.mjs';
 import { loadModules, setVersionDefaultsFrom } from '../repl/util.mjs';
 import Claviature from '@components/Claviature';
 import useClient from '@src/useClient.mjs';
+import {
+  setInterval as workerSetInterval,
+  clearInterval as workerClearInterval,
+  setTimeout as workerSetTimeout,
+} from 'worker-timers';
 
 let prebaked, modulesLoading, audioReady;
 if (typeof window !== 'undefined') {
@@ -52,6 +57,9 @@ export function MiniRepl({
       getTime: () => getAudioContext().currentTime,
       transpiler,
       autodraw,
+      setTimeout: workerSetTimeout,
+      setInterval: workerSetInterval,
+      clearInterval: workerClearInterval,
       root: containerRef.current,
       initialCode: '// LOADING',
       pattern: silence,
@@ -98,7 +106,6 @@ export function MiniRepl({
   const editorRef = useRef();
   const containerRef = useRef();
   const client = useClient();
-
   const [tuneIndex, setTuneIndex] = useState(0);
   const changeTune = (index) => {
     index = _mod(index, tunes.length);
