@@ -117,6 +117,8 @@ $: s("free_hadouken -").slow(2)
 .mask(gp.btnSequence(HADOUKEN)).room(1)
 
 // a bigger window allows slower presses and keeps the gate open longer
+// each press just has to follow the previous one within the window,
+// so keep a steady rhythm — mashing as fast as you can won't work
 $: s("hh\*8").mask(gp.btnSequence(KONAMI, 8))
 
 // hadouken.wav by Syna-Max
