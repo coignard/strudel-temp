@@ -1,4 +1,5 @@
 import { MiniRepl } from '../../../website/src/docs/MiniRepl';
+import { GamepadDisplay } from '../../../website/src/docs/GamepadDisplay';
 
 # Gamepad
 
@@ -14,6 +15,13 @@ Initialize a gamepad by calling the gamepad() function with an optional index pa
 const gp = gamepad(0)
 note("c a f e").mask(gp.a)`}
 />
+
+## Live Input Display
+
+Connect a gamepad and press some buttons or move the sticks — this display shows
+the inputs as strudel sees them, including the strudel name of each control:
+
+<GamepadDisplay client:visible />
 
 ## Available Controls
 
