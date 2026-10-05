@@ -7,6 +7,9 @@ This program is free software: you can redistribute it and/or modify it under th
 import createClock from './zyklus.mjs';
 import { errorLogger, logger } from './logger.mjs';
 
+// a clock source drives the scheduler instead of its own cps clock, see midiclock in @strudel/midi:
+// { isRunning(now), cycleAt(time), timeAt(cycle), cps, generation }. generation bumps on a jump
+// (start, song position), so a jump re-anchors instead of reading as a tempo change
 export class Cyclist {
   constructor({
     interval,
@@ -31,22 +34,21 @@ export class Cyclist {
     this.seconds_at_cps_change; // clock phase when cps was changed
     this.onToggle = onToggle;
     this.latency = latency; // fixed trigger time offset
+    this.clockSource = null; // external clock source, see setClockSource
+    this.clockGeneration = undefined; // generation of the clock source seen on the last tick
     this.clock = createClock(
       getTime,
       // called slightly before each cycle
       (phase, duration, _, t) => {
-        if (this.num_ticks_since_cps_change === 0) {
-          this.num_cycles_at_cps_change = this.lastEnd;
-          this.seconds_at_cps_change = phase;
-        }
-        this.num_ticks_since_cps_change++;
-        const seconds_since_cps_change = this.num_ticks_since_cps_change * duration;
-        const num_cycles_since_cps_change = seconds_since_cps_change * this.cps;
-
         try {
-          const begin = this.lastEnd;
+          const window = this.clockSource
+            ? this.externalWindow(phase, duration, t)
+            : this.internalWindow(phase, duration);
+          if (!window) {
+            return; // external clock not running: hold
+          }
+          const { begin, end, timeAt } = window;
           this.lastBegin = begin;
-          const end = this.num_cycles_at_cps_change + num_cycles_since_cps_change;
           this.lastEnd = end;
           this.lastTick = phase;
 
@@ -55,21 +57,23 @@ export class Cyclist {
             console.log(`skip query: too late`);
             return;
           }
+          if (end <= begin) {
+            return; // nothing new in this window
+          }
 
           // query the pattern for events
           const haps = this.pattern.queryArc(begin, end, { _cps: this.cps, cyclist: 'cyclist' });
 
           haps.forEach((hap) => {
             if (hap.hasOnset()) {
-              const targetTime =
-                (hap.whole.begin - this.num_cycles_at_cps_change) / this.cps + this.seconds_at_cps_change + latency;
+              const targetTime = timeAt(hap.whole.begin) + latency;
               const duration = hap.duration / this.cps;
               // the following line is dumb and only here for backwards compatibility
               // see https://codeberg.org/uzu/strudel/pulls/1004
               const deadline = targetTime - phase;
               // this onTrigger has another signature
               onTrigger?.(hap, deadline, duration, this.cps, targetTime);
-              if (hap.value.cps !== undefined && this.cps != hap.value.cps) {
+              if (!this.clockSource && hap.value.cps !== undefined && this.cps != hap.value.cps) {
                 this.cps = hap.value.cps;
                 this.num_ticks_since_cps_change = 0;
               }
@@ -87,9 +91,45 @@ export class Cyclist {
       clearInterval,
     );
   }
+  // the scheduler's own clock: linear in cps, anchored at the last cps change
+  internalWindow(phase, duration) {
+    if (this.num_ticks_since_cps_change === 0) {
+      this.num_cycles_at_cps_change = this.lastEnd;
+      this.seconds_at_cps_change = phase;
+    }
+    this.num_ticks_since_cps_change++;
+    const seconds_since_cps_change = this.num_ticks_since_cps_change * duration;
+    const num_cycles_since_cps_change = seconds_since_cps_change * this.cps;
+    const begin = this.lastEnd;
+    const end = this.num_cycles_at_cps_change + num_cycles_since_cps_change;
+    const timeAt = (cycle) => (cycle - this.num_cycles_at_cps_change) / this.cps + this.seconds_at_cps_change;
+    return { begin, end, timeAt };
+  }
+  // following an external clock source, see setClockSource
+  externalWindow(phase, duration, now) {
+    const source = this.clockSource;
+    if (!source.isRunning(now)) {
+      return; // hold: schedule nothing, keep lastEnd
+    }
+    this.cps = source.cps;
+    if (source.generation !== this.clockGeneration) {
+      // the leader jumped (start / song position) or we just started following: re-anchor to its
+      // position, one latency back so a beat that is due right now is still scheduled
+      this.clockGeneration = source.generation;
+      this.lastEnd = source.cycleAt(now - this.latency);
+    }
+    const begin = this.lastEnd;
+    // a tempo revision can move the estimate backwards: never re-query what was already scheduled
+    const end = Math.max(begin, source.cycleAt(phase + duration));
+    const timeAt = (cycle) => source.timeAt(cycle);
+    return { begin, end, timeAt };
+  }
   now() {
     if (!this.started) {
       return 0;
+    }
+    if (this.clockSource) {
+      return this.clockSource.cycleAt(this.getTime());
     }
     const secondsSinceLastTick = this.getTime() - this.lastTick - this.clock.duration;
     return this.lastBegin + secondsSinceLastTick * this.cps; // + this.clock.minLatency;
@@ -102,6 +142,7 @@ export class Cyclist {
     await this.beforeStart?.();
     this.num_ticks_since_cps_change = 0;
     this.num_cycles_at_cps_change = 0;
+    this.clockGeneration = undefined;
     if (!this.pattern) {
       throw new Error('Scheduler: no pattern set! call .setPattern first.');
     }
@@ -127,11 +168,36 @@ export class Cyclist {
     }
   }
   setCps(cps = 0.5) {
+    if (this.clockSource) {
+      logger('[cyclist] setcps ignored while following an external clock', 'warning');
+      return;
+    }
     if (this.cps === cps) {
       return;
     }
     this.cps = cps;
     this.num_ticks_since_cps_change = 0;
+  }
+  // follow an external clock source (see top of file), or null to go back to the internal clock,
+  // which continues from the current position at the external clock's last tempo
+  setClockSource(source) {
+    source = source ?? null;
+    if (source === this.clockSource) {
+      return;
+    }
+    if (source) {
+      this.clockSource = source;
+      this.clockGeneration = undefined; // re-anchor to the leader's position on the first running tick
+      logger('[cyclist] following external clock');
+      return;
+    }
+    const cps = this.clockSource.cps;
+    this.clockSource = null;
+    if (Number.isFinite(cps) && cps > 0) {
+      this.cps = cps;
+    }
+    this.num_ticks_since_cps_change = 0;
+    logger('[cyclist] back to internal clock');
   }
   log(begin, end, haps) {
     const onsets = haps.filter((h) => h.hasOnset());

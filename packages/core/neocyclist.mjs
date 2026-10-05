@@ -7,6 +7,9 @@ This program is free software: you can redistribute it and/or modify it under th
 import { logger } from './logger.mjs';
 import { ClockCollator, cycleToSeconds } from './util.mjs';
 
+// how far past a worker tick the external-clock path queries (the worker ticks every 0.1s)
+const EXTERNAL_LOOKAHEAD = 0.2;
+
 export class NeoCyclist {
   constructor({ onTrigger, onToggle, getTime }) {
     this.started = false;
@@ -21,17 +24,53 @@ export class NeoCyclist {
     this.onToggle = onToggle;
     this.latency = 0.1; // fixed trigger time offset
     this.cycle = 0;
+    this.lastEnd = 0; // query end of the last tick, only used when following an external clock
+    this.clockSource = null; // external clock source, see Cyclist.setClockSource
+    this.clockGeneration = undefined; // generation of the clock source seen on the last tick
     this.id = Math.round(Date.now() * Math.random());
     this.worker = new SharedWorker(new URL('./clockworker.js', import.meta.url));
     this.worker.port.start();
     this.channel = new BroadcastChannel('strudeltick');
     const tickCallback = (payload) => {
       const { cps, begin, end, cycle, time } = payload;
-      this.cps = cps;
-      this.cycle = cycle;
       const currentTime = this.collator.calculateOffset(time) + time;
-      processHaps(begin, end, currentTime);
+      if (this.clockSource) {
+        // the worker is only a metronome here: time <-> cycles comes from the external clock
+        processExternal(currentTime);
+      } else {
+        this.cps = cps;
+        this.cycle = cycle;
+        processHaps(begin, end, currentTime);
+      }
       this.time_at_last_tick_message = currentTime;
+    };
+
+    const processExternal = (currentTime) => {
+      const source = this.clockSource;
+      if (this.started === false || !source.isRunning(currentTime)) {
+        return;
+      }
+      this.cps = source.cps;
+      this.cycle = source.cycleAt(currentTime);
+      if (source.generation !== this.clockGeneration) {
+        // the leader jumped or we just started following: re-anchor, see Cyclist.externalWindow
+        this.clockGeneration = source.generation;
+        this.lastEnd = source.cycleAt(currentTime - this.latency);
+      }
+      const begin = this.lastEnd;
+      const end = Math.max(begin, source.cycleAt(currentTime + EXTERNAL_LOOKAHEAD));
+      this.lastEnd = end;
+      if (end <= begin) {
+        return;
+      }
+      const haps = this.pattern.queryArc(begin, end, { _cps: this.cps, cyclist: 'neocyclist' });
+      haps.forEach((hap) => {
+        if (hap.hasOnset()) {
+          const targetTime = source.timeAt(hap.whole.begin) + this.latency;
+          const duration = cycleToSeconds(hap.duration, this.cps);
+          onTrigger?.(hap, 0, duration, this.cps, targetTime);
+        }
+      });
     };
 
     const processHaps = (begin, end, currentTime) => {
@@ -68,11 +107,39 @@ export class NeoCyclist {
   }
 
   now() {
+    if (this.clockSource) {
+      return this.clockSource.cycleAt(this.getTime());
+    }
     const gap = (this.getTime() - this.time_at_last_tick_message) * this.cps;
     return this.cycle + gap;
   }
   setCps(cps = 1) {
+    if (this.clockSource) {
+      logger('[cyclist] setcps ignored while following an external clock', 'warning');
+      return;
+    }
     this.sendMessage('cpschange', { cps });
+  }
+  // follow an external clock source, see Cyclist.setClockSource
+  setClockSource(source) {
+    source = source ?? null;
+    if (source === this.clockSource) {
+      return;
+    }
+    if (source) {
+      this.clockSource = source;
+      this.clockGeneration = undefined;
+      logger('[cyclist] following external clock');
+      return;
+    }
+    // back to the worker's clock, at the external tempo and position so nothing jumps
+    const { cps } = this.clockSource;
+    this.clockSource = null;
+    if (Number.isFinite(cps) && cps > 0) {
+      this.setCps(cps);
+    }
+    this.setCycle(this.lastEnd);
+    logger('[cyclist] back to internal clock');
   }
   setCycle(cycle) {
     this.sendMessage('setcycle', { cycle });
@@ -84,6 +151,7 @@ export class NeoCyclist {
   }
   start() {
     logger('[cyclist] start');
+    this.clockGeneration = undefined;
     this.setStarted(true);
   }
   stop() {

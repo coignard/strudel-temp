@@ -3,6 +3,7 @@ import { Cyclist } from './cyclist.mjs';
 import { evaluate as _evaluate } from './evaluate.mjs';
 import { errorLogger, logger } from './logger.mjs';
 import {
+  setClockSourceFunc,
   setCpsFunc,
   setIsStarted,
   setPattern as exposeSchedulerPattern,
@@ -75,6 +76,7 @@ export function repl({
     sync && typeof SharedWorker != 'undefined' ? new NeoCyclist(schedulerOptions) : new Cyclist(schedulerOptions);
   setTriggerFunc(schedulerOptions.onTrigger);
   setCpsFunc(() => scheduler.cps);
+  setClockSourceFunc((source) => scheduler.setClockSource(source));
   let pPatterns = {};
   let anonymousIndex = 0;
   let allTransform;

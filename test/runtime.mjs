@@ -138,6 +138,8 @@ const midikeys = async () => {
   return () => strudel.silence;
 };
 
+const midiclock = async () => strudel.silence;
+
 const sysex = ([id, data]) => {};
 
 // TODO: refactor to evalScope
@@ -159,6 +161,7 @@ evalScope(
   {
     midin,
     midikeys,
+    midiclock,
     sysex,
     // gist,
     // euclid,

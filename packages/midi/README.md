@@ -36,6 +36,7 @@ OUTPUT:
 INPUT:
 
 - `midin` - Opens a MIDI input port to receive MIDI control change messages.
+- `midiclock` - Follows the MIDI clock arriving on a MIDI input: tempo, bar position, start / stop / continue and song position drive the scheduler (external sync).
 
 Additional controls can be mapped using the mapping object passed to `.midi()`:
 

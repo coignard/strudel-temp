@@ -51,3 +51,25 @@ export function setIsStarted(val) {
 export function getIsStarted() {
   return isStarted;
 }
+
+// an external clock source (an incoming MIDI clock, say) the scheduler follows instead of its own
+// cps clock. the repl registers how to hand it over, see Cyclist.setClockSource
+let clockSourceFunc;
+let clockSource = null;
+
+export function setClockSourceFunc(func) {
+  clockSourceFunc = func;
+}
+
+// hand the scheduler an external clock source; null goes back to the internal clock
+export function setClockSource(source) {
+  if (!clockSourceFunc) {
+    throw new Error('no scheduler registered for an external clock! is the repl initialized?');
+  }
+  clockSource = source ?? null;
+  clockSourceFunc(clockSource);
+}
+
+export function getClockSource() {
+  return clockSource;
+}
