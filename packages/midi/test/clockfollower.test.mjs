@@ -210,6 +210,57 @@ describe('MidiClockFollower', () => {
     expect(Math.abs(follower.reportedBpm - follower.bpm)).toBeLessThan(1);
   });
 
+  it('forgets a stop once the device is gone, so the scheduler does not hold for a dead leader', () => {
+    const f = new MidiClockFollower({});
+    let t = 0;
+    f.feed([MIDI_START], t);
+    for (let i = 0; i < 24; i++) {
+      f.feed([MIDI_CLOCK], (t += 0.02));
+    }
+    expect(f.isRunning(t)).toBe(true);
+    f.feed([MIDI_STOP], (t += 0.02));
+    expect(f.isStopped()).toBe(true);
+    expect(f.isRunning(t)).toBe(false);
+    // unplugged while stopped: the transport state it left behind must not outlive it
+    f.leaderGone();
+    expect(f.isStopped()).toBe(false);
+  });
+
+  it('shift moves the position by whole or part beats, for lining up by ear', () => {
+    const plain = new MidiClockFollower({});
+    const shifted = new MidiClockFollower({ shift: 1 }); // one quarter note later
+    let t = 0;
+    for (const f of [plain, shifted]) {
+      f.feed([MIDI_START], 0);
+    }
+    for (let i = 0; i < 48; i++) {
+      t = (i + 1) * 0.02;
+      plain.feed([MIDI_CLOCK], t);
+      shifted.feed([MIDI_CLOCK], t);
+    }
+    // one quarter note of a four-beat cycle is a quarter of a cycle
+    expect(shifted.position - plain.position).toBeCloseTo(0.25, 10);
+    expect(shifted.cycleAt(t) - plain.cycleAt(t)).toBeCloseTo(0.25, 10);
+    // and timeAt stays its exact inverse
+    expect(shifted.timeAt(shifted.cycleAt(t))).toBeCloseTo(t, 9);
+  });
+
+  it('moving shift while running relocates, so the scheduler re-anchors instead of bursting', () => {
+    const f = new MidiClockFollower({});
+    f.feed([MIDI_START], 0);
+    let t = 0;
+    for (let i = 0; i < 48; i++) {
+      f.feed([MIDI_CLOCK], (t = (i + 1) * 0.02));
+    }
+    const before = { generation: f.generation, cycle: f.cycleAt(t) };
+    f.shift = 1; // a quarter note later, applied live
+    expect(f.generation).toBe(before.generation + 1);
+    expect(f.cycleAt(t) - before.cycle).toBeCloseTo(0.25, 10);
+    // setting the same value again is not a relocation
+    f.shift = 1;
+    expect(f.generation).toBe(before.generation + 1);
+  });
+
   it('ignores what it cannot use', () => {
     const times = steadyClocks(120, 4);
     const { follower } = follow(times);

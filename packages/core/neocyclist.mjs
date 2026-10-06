@@ -27,6 +27,7 @@ export class NeoCyclist {
     this.lastEnd = 0; // query end of the last tick, only used when following an external clock
     this.clockSource = null; // external clock source, see Cyclist.setClockSource
     this.clockGeneration = undefined; // generation of the clock source seen on the last tick
+    this.clockInCharge = false; // is the external clock driving right now? see Cyclist
     this.id = Math.round(Date.now() * Math.random());
     this.worker = new SharedWorker(new URL('./clockworker.js', import.meta.url));
     this.worker.port.start();
@@ -34,7 +35,7 @@ export class NeoCyclist {
     const tickCallback = (payload) => {
       const { cps, begin, end, cycle, time } = payload;
       const currentTime = this.collator.calculateOffset(time) + time;
-      if (this.clockSource) {
+      if (followingExternal(currentTime)) {
         // the worker is only a metronome here: time <-> cycles comes from the external clock
         processExternal(currentTime);
       } else {
@@ -45,17 +46,40 @@ export class NeoCyclist {
       this.time_at_last_tick_message = currentTime;
     };
 
+    // is the external clock in charge this tick? a clock that went away hands back to the worker
+    const followingExternal = (currentTime) => {
+      const source = this.clockSource;
+      if (!source) {
+        return false;
+      }
+      if (source.isRunning(currentTime) || (this.clockInCharge && source.isStopped?.())) {
+        return true;
+      }
+      if (this.clockInCharge) {
+        // lost: hand back to the worker at the external tempo and position, see Cyclist.externalWindow
+        this.clockInCharge = false;
+        this.clockGeneration = undefined;
+        if (Number.isFinite(this.cps) && this.cps > 0) {
+          this.sendMessage('cpschange', { cps: this.cps });
+        }
+        this.setCycle(this.lastEnd);
+        logger('[cyclist] external clock lost, back on the internal clock', 'warning');
+      }
+      return false;
+    };
+
     const processExternal = (currentTime) => {
       const source = this.clockSource;
       if (this.started === false || !source.isRunning(currentTime)) {
-        return;
+        return; // the clock has run before, so a stop or a stall holds
       }
+      this.clockInCharge = true;
       this.cps = source.cps;
       this.cycle = source.cycleAt(currentTime);
       if (source.generation !== this.clockGeneration) {
-        // the leader jumped or we just started following: re-anchor, see Cyclist.externalWindow
+        // the leader jumped, or took over from the worker: re-anchor, see Cyclist.externalWindow
         this.clockGeneration = source.generation;
-        this.lastEnd = source.cycleAt(currentTime - this.latency);
+        this.lastEnd = source.cycleAt(currentTime - (source.nudge ?? 0));
       }
       const begin = this.lastEnd;
       const end = Math.max(begin, source.cycleAt(currentTime + EXTERNAL_LOOKAHEAD));
@@ -66,7 +90,7 @@ export class NeoCyclist {
       const haps = this.pattern.queryArc(begin, end, { _cps: this.cps, cyclist: 'neocyclist' });
       haps.forEach((hap) => {
         if (hap.hasOnset()) {
-          const targetTime = source.timeAt(hap.whole.begin) + this.latency;
+          const targetTime = source.timeAt(hap.whole.begin) + (source.nudge ?? 0);
           const duration = cycleToSeconds(hap.duration, this.cps);
           onTrigger?.(hap, 0, duration, this.cps, targetTime);
         }
@@ -114,7 +138,7 @@ export class NeoCyclist {
     return this.cycle + gap;
   }
   setCps(cps = 1) {
-    if (this.clockSource) {
+    if (this.clockInCharge) {
       logger('[cyclist] setcps ignored while following an external clock', 'warning');
       return;
     }
@@ -129,11 +153,13 @@ export class NeoCyclist {
     if (source) {
       this.clockSource = source;
       this.clockGeneration = undefined;
-      logger('[cyclist] following external clock');
+      this.clockInCharge = false; // until it ticks, the worker's clock keeps playing
+      logger('[cyclist] following external clock, internal clock plays until it ticks');
       return;
     }
     // back to the worker's clock, at the external tempo and position so nothing jumps
     const { cps } = this.clockSource;
+    this.clockInCharge = false;
     this.clockSource = null;
     if (Number.isFinite(cps) && cps > 0) {
       this.setCps(cps);

@@ -64,8 +64,18 @@ export class MidiClockFollower {
    * @param {function} options.onChange called with ('start' | 'stop' | 'continue' | 'position' | 'lock' | 'stall' | 'tempo', follower)
    * @param {number} options.tempoResolution report a 'tempo' change once it moved by this many bpm
    */
-  constructor({ beatsPerCycle = 4, window = 24, stallSeconds = 1, onChange, tempoResolution = 1 } = {}) {
+  constructor({
+    beatsPerCycle = 4,
+    window = 24,
+    stallSeconds = 1,
+    onChange,
+    tempoResolution = 1,
+    nudge = 0,
+    shift = 0,
+  } = {}) {
     this.beatsPerCycle = beatsPerCycle;
+    this.nudge = nudge; // seconds added to every trigger time, read by the scheduler
+    this._shift = shift; // quarter notes added to the position, for lining up by ear
     this.window = Math.max(2, Math.floor(window));
     this.stallSeconds = stallSeconds;
     this.onChange = onChange;
@@ -86,6 +96,22 @@ export class MidiClockFollower {
     this.reportedBpm = undefined;
   }
 
+  // a clock stream says nothing about which beat or bar it is on, so joining one already running
+  // needs an offset found by ear. moving it is a relocation like a song position jump, hence the
+  // generation bump: without it the scheduler would keep its old window and burst or go quiet
+  get shift() {
+    return this._shift;
+  }
+  set shift(beats) {
+    if (beats === this._shift) {
+      return;
+    }
+    this._shift = beats;
+    this.generation++;
+  }
+  get shiftClocks() {
+    return this.shift * CLOCKS_PER_QUARTER;
+  }
   get ticksPerCycle() {
     return CLOCKS_PER_QUARTER * this.beatsPerCycle;
   }
@@ -102,7 +128,7 @@ export class MidiClockFollower {
   // position in cycles of the clock the leader is at (held while stopped)
   get position() {
     const clocks = this.armed ? this.kNext : Math.max(0, this.kNext - 1);
-    return clocks / this.ticksPerCycle;
+    return (clocks + this.shiftClocks) / this.ticksPerCycle;
   }
   // clocks of silence after which the leader counts as gone
   get stallThreshold() {
@@ -191,6 +217,15 @@ export class MidiClockFollower {
     return this.kNext - this.nNext;
   }
 
+  // the device went away, so whatever it last said about the transport no longer holds. without
+  // this a stop followed by an unplug would leave the scheduler holding for a leader that is gone
+  leaderGone() {
+    this.stopped = false;
+  }
+  // has the leader stopped the transport? tells a stop apart from the clock simply going away
+  isStopped() {
+    return this.stopped;
+  }
   // is the leader running at this time? false before a lock, while stopped, and once the clock stalls
   isRunning(now) {
     const stalled = this.fit && now - this.lastTime > this.stallThreshold;
@@ -213,7 +248,7 @@ export class MidiClockFollower {
       return this.position;
     }
     const index = this.fit.a + this.fit.b * (time - this.fit.t0);
-    return (index + this.offset) / this.ticksPerCycle;
+    return (index + this.offset + this.shiftClocks) / this.ticksPerCycle;
   }
 
   // time at which the given cycle happens, inverse of cycleAt
@@ -221,7 +256,7 @@ export class MidiClockFollower {
     if (!this.fit) {
       return NaN;
     }
-    const index = Number(cycle) * this.ticksPerCycle - this.offset;
+    const index = Number(cycle) * this.ticksPerCycle - this.offset - this.shiftClocks;
     return this.fit.t0 + (index - this.fit.a) / this.fit.b;
   }
 
