@@ -1,5 +1,5 @@
 /*
-clockfollower.mjs - estimates tempo and position from an incoming MIDI clock (no WebMIDI in here), as a clock source for the scheduler
+clockfollower.mjs - tempo and position from an incoming MIDI clock, as a clock source for the scheduler
 Copyright (C) 2026 Strudel contributors - see <https://codeberg.org/uzu/strudel/src/branch/main/packages/midi/clockfollower.mjs>
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details. You should have received a copy of the GNU Affero General Public License along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
@@ -57,12 +57,14 @@ export function fitLine(samples) {
 export class MidiClockFollower {
   /**
    * @param {object} options
-   * @param {number} options.beatsPerCycle how many quarter notes make one cycle, 4 = one 4/4 bar per cycle
-   * @param {number} options.window how many of the latest clocks the tempo and phase are fitted on:
-   *   longer smooths jitter, shorter follows tempo ramps with less lag (the fit lags a ramp by half a window)
-   * @param {number} options.stallSeconds a clock gap longer than this (and than 8 clocks) means the leader went away
-   * @param {function} options.onChange called with ('start' | 'stop' | 'continue' | 'position' | 'lock' | 'stall' | 'tempo', follower)
-   * @param {number} options.tempoResolution report a 'tempo' change once it moved by this many bpm
+   * @param {number} options.beatsPerCycle quarter notes per cycle
+   * @param {number} options.window how many of the latest clocks the tempo is fitted on
+   * @param {number} options.stallSeconds a gap in the clock longer than this means the leader went away
+   * @param {number} options.nudge seconds added to every trigger time
+   * @param {number} options.shift quarter notes added to the position
+   * @param {number} options.catchup seconds the beat a start landed on may be late and still play
+   * @param {function} options.onChange called with ('start' | 'stop' | 'continue' | 'position' | 'lock' | 'tempo', follower)
+   * @param {number} options.tempoResolution bpm the tempo has to move by to report a 'tempo' change
    */
   constructor({
     beatsPerCycle = 4,
@@ -72,10 +74,12 @@ export class MidiClockFollower {
     tempoResolution = 1,
     nudge = 0,
     shift = 0,
+    catchup = 0.2,
   } = {}) {
     this.beatsPerCycle = beatsPerCycle;
-    this.nudge = nudge; // seconds added to every trigger time, read by the scheduler
-    this._shift = shift; // quarter notes added to the position, for lining up by ear
+    this.nudge = nudge;
+    this.catchup = catchup;
+    this._shift = shift;
     this.window = Math.max(2, Math.floor(window));
     this.stallSeconds = stallSeconds;
     this.onChange = onChange;
@@ -85,20 +89,20 @@ export class MidiClockFollower {
   }
 
   reset() {
-    this.samples = []; // the latest { t, n } clocks, n = running count of all clocks received
+    this.samples = []; // the latest { t, n } clocks, n counts every clock received
     this.fit = null; // see fitLine
-    this.nNext = 0; // count of clocks received so far
-    this.kNext = 0; // position (in clocks since start) the next clock will have
-    this.armed = false; // a start / song position has set kNext and no clock has confirmed it yet
+    this.lastRate = 0; // clocks per second of the last fit
+    this.nNext = 0; // clocks received so far
+    this.kNext = 0; // position of the next clock, in clocks
+    this.armed = false; // a start / song position set kNext and no clock has followed yet
     this.stopped = false; // transport stopped by the leader
-    this.running = false; // last result of isRunning
+    this.resync = false; // started after the clock went quiet: wait for the next clock
+    this.jumpCycle = undefined; // where the last start / song position put the leader
     this.lastTime = undefined; // time of the last clock
     this.reportedBpm = undefined;
   }
 
-  // a clock stream says nothing about which beat or bar it is on, so joining one already running
-  // needs an offset found by ear. moving it is a relocation like a song position jump, hence the
-  // generation bump: without it the scheduler would keep its old window and burst or go quiet
+  // moving the position is a jump, so the scheduler re-anchors
   get shift() {
     return this._shift;
   }
@@ -130,27 +134,33 @@ export class MidiClockFollower {
     const clocks = this.armed ? this.kNext : Math.max(0, this.kNext - 1);
     return (clocks + this.shiftClocks) / this.ticksPerCycle;
   }
-  // clocks of silence after which the leader counts as gone
-  get stallThreshold() {
-    return Math.max(this.stallSeconds, 8 / (this.rate || CLOCKS_PER_QUARTER * 2));
-  }
 
   /**
    * feed one complete MIDI message with the time it arrived, in the scheduler's seconds.
    * returns true when the message was one the follower uses.
    */
   feed(bytes, time) {
+    const running = this.isRunning(time);
+    const used = this.handle(bytes, time);
+    if (used && !running && this.isRunning(time)) {
+      this.reportedBpm = this.bpm;
+      this.emit('lock');
+    }
+    return used;
+  }
+
+  handle(bytes, time) {
     const status = bytes[0];
     switch (status) {
       case MIDI_CLOCK:
         return this.clock(time);
       case MIDI_START:
         this.jump(0);
-        this.stopped = false;
+        this.resume(time);
         this.emit('start');
         return true;
       case MIDI_CONTINUE:
-        this.stopped = false;
+        this.resume(time);
         this.emit('continue');
         return true;
       case MIDI_STOP:
@@ -172,7 +182,16 @@ export class MidiClockFollower {
   jump(clocks) {
     this.kNext = clocks;
     this.armed = true;
+    this.jumpCycle = this.position;
     this.generation++;
+  }
+
+  resume(time) {
+    this.stopped = false;
+    // a leader that went quiet while stopped: its old clocks say nothing about when the next one comes
+    if (this.lastTime !== undefined && time - this.lastTime > 2 / this.rate) {
+      this.resync = true;
+    }
   }
 
   clock(time) {
@@ -183,10 +202,10 @@ export class MidiClockFollower {
       if (time <= this.lastTime) {
         return false; // out of order or duplicate timestamp
       }
-      if (time - this.lastTime > this.stallThreshold) {
-        // the leader was away: the old clocks say nothing about the tempo now. position is kept
+      if (this.resync || time - this.lastTime > this.stallSeconds) {
+        // the clock went quiet: start a new fit, the position is kept
         this.samples = [];
-        this.fit = null;
+        this.resync = false;
       }
     }
     this.samples.push({ t: time, n: this.nNext });
@@ -196,11 +215,17 @@ export class MidiClockFollower {
     this.lastTime = time;
     this.nNext++;
     if (!this.stopped) {
-      // position only advances while the transport runs; a stopped leader may keep sending clocks
+      // a stopped leader may keep sending clocks, the position only moves while it runs
       this.kNext++;
       this.armed = false;
     }
-    this.fit = this.samples.length >= 2 ? fitLine(this.samples) : null;
+    if (this.samples.length >= 2) {
+      this.fit = fitLine(this.samples);
+      this.lastRate = this.fit.b;
+    } else {
+      // one clock has no tempo of its own: keep the last one until the next clock
+      this.fit = this.lastRate ? { t0: time, a: this.samples[0].n, b: this.lastRate } : null;
+    }
     if (this.fit) {
       if (this.reportedBpm === undefined) {
         this.reportedBpm = this.bpm;
@@ -217,34 +242,25 @@ export class MidiClockFollower {
     return this.kNext - this.nNext;
   }
 
-  // the device went away, so whatever it last said about the transport no longer holds. without
-  // this a stop followed by an unplug would leave the scheduler holding for a leader that is gone
+  // the device went away: forget its transport and tempo, so nothing holds for it
   leaderGone() {
     this.stopped = false;
+    this.resync = false;
+    this.fit = null;
+    this.samples = [];
   }
-  // has the leader stopped the transport? tells a stop apart from the clock simply going away
+  // stopped by the leader, or started and waiting for its first clock: hold
   isStopped() {
-    return this.stopped;
+    return this.stopped || this.resync;
   }
-  // is the leader running at this time? false before a lock, while stopped, and once the clock stalls
+  // is the leader running at this time? not before it has a tempo, while stopped, or once the clock stalls
   isRunning(now) {
-    const stalled = this.fit && now - this.lastTime > this.stallThreshold;
-    const running = !!this.fit && !this.stopped && !stalled;
-    if (running !== this.running) {
-      this.running = running;
-      if (running) {
-        this.reportedBpm = this.bpm;
-        this.emit('lock');
-      } else if (stalled) {
-        this.emit('stall');
-      }
-    }
-    return running;
+    return !!this.fit && !this.isStopped() && now - this.lastTime <= this.stallSeconds;
   }
 
   // cycles at the given time, extrapolating the fitted line (held while stopped / unlocked)
   cycleAt(time) {
-    if (!this.fit || this.stopped) {
+    if (!this.fit || this.isStopped()) {
       return this.position;
     }
     const index = this.fit.a + this.fit.b * (time - this.fit.t0);

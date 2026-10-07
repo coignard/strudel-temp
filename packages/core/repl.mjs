@@ -9,6 +9,7 @@ import {
   setPattern as exposeSchedulerPattern,
   setTime,
   setTriggerFunc,
+  setWakeFunc,
 } from './schedulerState.mjs';
 import { evalScope } from './evaluate.mjs';
 import { register, Pattern, isPattern, silence, stack } from './pattern.mjs';
@@ -77,6 +78,7 @@ export function repl({
   setTriggerFunc(schedulerOptions.onTrigger);
   setCpsFunc(() => scheduler.cps);
   setClockSourceFunc((source) => scheduler.setClockSource(source));
+  setWakeFunc(() => scheduler.wake());
   let pPatterns = {};
   let anonymousIndex = 0;
   let allTransform;

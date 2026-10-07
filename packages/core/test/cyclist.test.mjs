@@ -4,8 +4,9 @@ Copyright (C) 2026 Strudel contributors - see <https://codeberg.org/uzu/strudel/
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details. You should have received a copy of the GNU Affero General Public License along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Cyclist } from '../cyclist.mjs';
+import { logger } from '../logger.mjs';
 import { sequence } from '../pattern.mjs';
 
 const round = (x) => Math.round(x * 1e6) / 1e6;
@@ -30,13 +31,17 @@ function fakeEnvironment() {
         [...timers.values()].forEach(({ fn }) => fn());
       }
     },
+    // move time without firing the interval, like a midi message arriving between ticks
+    moveTo(target) {
+      now = target;
+    },
     get now() {
       return now;
     },
   };
 }
 
-// an exact external clock: cycle 0 at t0, constant cps, until a test changes it
+// an exact external clock: cycle 0 at t0, constant cps
 function linearSource({ t0 = 0, cps = 0.5, running = true, stopped = false } = {}) {
   return {
     t0,
@@ -90,7 +95,7 @@ async function setup({ pattern = sequence('a', 'b'), source } = {}) {
 const fired = (triggers) => triggers.map(([value, cycle, time]) => [value, cycle, time]);
 
 describe('Cyclist', () => {
-  it('schedules from its own clock, one latency after the first tick', async () => {
+  it('should schedule from its own clock', async () => {
     const { env, triggers, queries } = await setup();
     env.advanceTo(2.5);
     expect(fired(triggers)).toEqual([
@@ -98,12 +103,12 @@ describe('Cyclist', () => {
       ['b', 0.5, 1.11],
       ['a', 1, 2.11],
     ]);
-    // every query window starts where the previous one ended
+    // every query starts where the last one ended
     queries.slice(1).forEach(([begin], i) => expect(begin).toBe(queries[i][1]));
   });
 
   describe('with an external clock source', () => {
-    it('takes time, position and tempo from the source', async () => {
+    it('should take time, position and tempo from the source', async () => {
       const source = linearSource({ t0: 0.3, cps: 0.5 });
       const { env, cyclist, triggers, queries } = await setup({ source });
       env.advanceTo(2.5);
@@ -118,19 +123,17 @@ describe('Cyclist', () => {
       queries.slice(1).forEach(([begin], i) => expect(begin).toBe(queries[i][1]));
     });
 
-    it('keeps playing on the internal clock until the source first runs, then relocates to it', async () => {
+    it('should play on the internal clock until the source runs', async () => {
       const source = linearSource({ t0: 0.3, cps: 0.5, running: false });
       const { env, triggers } = await setup({ source });
       env.advanceTo(1.0);
-      // a clock that has never ticked must not mean silence: the internal clock is still playing
       expect(fired(triggers)).toEqual([
         ['a', 0, 0.11],
         ['b', 0.5, 1.11],
       ]);
       source.running = true;
       env.advanceTo(3.5);
-      // taking over relocates to the leader's position (cycle 0.35 here), so the pattern carries on
-      // from there. 'b' sounds once more because the internal clock had already queued it ahead
+      // relocated to the leader. 'b' again, the internal clock had already queued it
       expect(fired(triggers).slice(2)).toEqual([
         ['b', 0.5, 1.3],
         ['a', 1, 2.3],
@@ -138,7 +141,17 @@ describe('Cyclist', () => {
       ]);
     });
 
-    it('holds when a leader that is still there stops the transport', async () => {
+    it('should follow the internal clock in now() until the source runs', async () => {
+      const source = linearSource({ t0: 0.3, cps: 0.5, running: false });
+      const { env, cyclist } = await setup({ source });
+      env.advanceTo(1.0);
+      expect(cyclist.now()).not.toBeCloseTo(source.cycleAt(1.0), 2);
+      source.running = true;
+      env.advanceTo(1.5);
+      expect(cyclist.now()).toBeCloseTo(source.cycleAt(1.5), 9);
+    });
+
+    it('should hold when the leader stops', async () => {
       const source = linearSource({ t0: 0.3, cps: 0.5 });
       const { env, triggers } = await setup({ source });
       env.advanceTo(1.5);
@@ -147,23 +160,20 @@ describe('Cyclist', () => {
       source.running = false;
       source.stopped = true;
       env.advanceTo(4);
-      // the leader said stop, so stopping is what it asked for
       expect(triggers.length).toBe(fromTheClock);
     });
 
-    it('carries on locally when the clock goes away, and re-anchors when it returns', async () => {
+    it('should carry on when the clock goes away', async () => {
       const source = linearSource({ t0: 0.3, cps: 0.5 });
       const { env, cyclist, triggers } = await setup({ source });
       env.advanceTo(1.5);
       const whileFollowing = triggers.length;
       expect(whileFollowing).toBeGreaterThan(0);
-      // the cable is pulled: no stop message, the clock simply stops arriving
+      // no stop, the clock just stops arriving
       source.running = false;
       env.advanceTo(6);
       expect(triggers.length).toBeGreaterThan(whileFollowing);
-      // and the tempo it was following is kept, rather than snapping back to a default
-      expect(cyclist.cps).toBe(0.5);
-      // setcps is yours again while nothing is driving
+      expect(cyclist.cps).toBe(0.5); // at the tempo it was following
       cyclist.setCps(1);
       expect(cyclist.cps).toBe(1);
       const whileLocal = triggers.length;
@@ -173,7 +183,7 @@ describe('Cyclist', () => {
       expect(cyclist.cps).toBe(0.5);
     });
 
-    it('lets setCps through until the source takes over', async () => {
+    it('should take setcps until the source runs', async () => {
       const source = linearSource({ t0: 0.3, cps: 0.5, running: false });
       const { env, cyclist } = await setup({ source });
       cyclist.setCps(2);
@@ -185,20 +195,41 @@ describe('Cyclist', () => {
       expect(cyclist.cps).toBe(0.5);
     });
 
-    it("plays on the leader's timeline, not one output latency behind it", async () => {
-      const source = linearSource({ t0: 0, cps: 0.5 });
+    it('should only warn once that setcps is ignored', async () => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      const source = linearSource({ t0: 0.3, cps: 0.5 });
+      const { env, cyclist } = await setup({ source });
+      env.advanceTo(1);
+      cyclist.setCps(1);
+      logger('something else');
+      cyclist.setCps(1);
+      expect(log.mock.calls.filter(([message]) => message.includes('setcps')).length).toBe(1);
+      log.mockRestore();
+    });
+
+    it("should play on the leader's timeline", async () => {
+      const source = linearSource({ t0: 0.2, cps: 0.5 });
       const { env, triggers } = await setup({ source });
       env.advanceTo(2.5);
-      // the leader says cycle 0 is at t=0 and cycle 0.5 at t=1, so that is when they must sound.
-      // adding the scheduler's own 0.1s latency here would put every beat behind the leader
+      // not one output latency behind it
       expect(fired(triggers)).toEqual([
-        ['a', 0, 0],
-        ['b', 0.5, 1],
-        ['a', 1, 2],
+        ['a', 0, 0.2],
+        ['b', 0.5, 1.2],
+        ['a', 1, 2.2],
       ]);
     });
 
-    it('offsets every trigger by nudge, for trimming the audio path', async () => {
+    it('should play a beat that is due right now as soon as it can', async () => {
+      const source = linearSource({ t0: 0, cps: 0.5 });
+      const { env, triggers } = await setup({ source });
+      env.advanceTo(1.5);
+      expect(fired(triggers)).toEqual([
+        ['a', 0, 0.01],
+        ['b', 0.5, 1],
+      ]);
+    });
+
+    it('should offset triggers by nudge', async () => {
       const source = { ...linearSource({ t0: 0, cps: 0.5 }), nudge: 0.02 };
       const { env, triggers } = await setup({ source });
       env.advanceTo(2.5);
@@ -209,16 +240,14 @@ describe('Cyclist', () => {
       ]);
     });
 
-    it('always hands back to the clock when it returns, whatever happened locally in between', async () => {
+    it('should hand back to the clock when it returns', async () => {
       const source = linearSource({ t0: 0.3, cps: 0.5 });
       const { env, cyclist, triggers } = await setup({ source });
-
-      // 1. it takes charge in the first place
       env.advanceTo(1.5);
       expect(cyclist.clockInCharge).toBe(true);
       expect(triggers.length).toBeGreaterThan(0);
 
-      // 2. the leader stops the transport, then starts again: the clock wins
+      // stop, then start again
       source.running = false;
       source.stopped = true;
       env.advanceTo(3);
@@ -230,7 +259,7 @@ describe('Cyclist', () => {
       expect(cyclist.clockInCharge).toBe(true);
       expect(triggers.length).toBeGreaterThan(held);
 
-      // 3. the clock vanishes and we drift locally at a tempo of our own choosing...
+      // the clock goes away and the tempo is changed locally
       source.running = false;
       env.advanceTo(7);
       expect(cyclist.clockInCharge).toBe(false);
@@ -240,21 +269,21 @@ describe('Cyclist', () => {
       env.advanceTo(9);
       expect(triggers.length).toBeGreaterThan(local);
 
-      // ...and the moment it is back it takes precedence again, tempo included
+      // and comes back
       source.running = true;
       source.generation++;
       env.advanceTo(11);
       expect(cyclist.clockInCharge).toBe(true);
       expect(cyclist.cps).toBe(0.5);
       cyclist.setCps(3);
-      expect(cyclist.cps).toBe(0.5); // and setcps is the leader's business again
+      expect(cyclist.cps).toBe(0.5);
     });
 
-    it('re-anchors when the source jumps (new generation)', async () => {
+    it('should re-anchor when the source jumps', async () => {
       const source = linearSource({ t0: 0.3, cps: 0.5 });
       const { env, triggers } = await setup({ source });
       env.advanceTo(2.5);
-      source.t0 = 3.0; // the leader restarted: cycle 0 is now at 3.0s
+      source.t0 = 3.0; // restarted: cycle 0 is now at 3.0s
       source.generation++;
       env.advanceTo(5.0);
       expect(fired(triggers).slice(3)).toEqual([
@@ -264,7 +293,7 @@ describe('Cyclist', () => {
       ]);
     });
 
-    it('never re-queries what was scheduled when the tempo estimate drops', async () => {
+    it('should not re-query when the tempo drops', async () => {
       const source = linearSource({ t0: 0.3, cps: 0.5 });
       const { env, triggers } = await setup({ source });
       env.advanceTo(1.2);
@@ -272,7 +301,7 @@ describe('Cyclist', () => {
         ['a', 0, 0.3],
         ['b', 0.5, 1.3],
       ]);
-      source.cps = 0.4; // slower: the estimate of cycleAt(now) falls below what was already scheduled
+      source.cps = 0.4; // cycleAt(now) falls below what was already scheduled
       env.advanceTo(3.0);
       expect(fired(triggers)).toEqual([
         ['a', 0, 0.3],
@@ -281,7 +310,165 @@ describe('Cyclist', () => {
       ]);
     });
 
-    it('ignores setCps, and picks the internal clock back up when released', async () => {
+    describe('catchup', () => {
+      const waiting = (catchup, nudge) => ({ ...linearSource({ t0: 0, cps: 0.5, running: false }), catchup, nudge });
+      // the leader starts: cycle 0 was `wasAt` seconds before now
+      const press = (source, now, wasAt, jumped = true) => {
+        source.t0 = now - wasAt;
+        if (jumped) {
+          source.jumpCycle = 0;
+        }
+        source.running = true;
+        source.generation++;
+      };
+
+      it('should play the beat a start landed on late', async () => {
+        const source = waiting(0.1);
+        const { env, triggers } = await setup({ source });
+        env.advanceTo(0.4);
+        expect(fired(triggers)).toEqual([['a', 0, 0.11]]); // the internal clock
+        press(source, 0.5, 0.03);
+        env.advanceTo(0.5);
+        expect(fired(triggers).slice(1)).toEqual([['a', 0, 0.51]]);
+      });
+
+      it('should skip it when later than catchup', async () => {
+        const source = waiting(0.1);
+        const { env, triggers } = await setup({ source });
+        env.advanceTo(0.4);
+        const internal = triggers.length;
+        press(source, 0.5, 0.15);
+        env.advanceTo(0.5);
+        expect(triggers.length).toBe(internal);
+      });
+
+      it('should not play anything before the jump', async () => {
+        const source = waiting(0.1);
+        const pattern = sequence(...'abcdefghijklmnop');
+        const { env, triggers } = await setup({ pattern, source });
+        env.advanceTo(0.4);
+        const internal = triggers.length;
+        press(source, 0.5, 0.03);
+        env.advanceTo(0.5);
+        const caught = fired(triggers).slice(internal);
+        expect(caught.length).toBeGreaterThan(0);
+        expect(caught.every(([, cycle]) => cycle >= 0)).toBe(true);
+        expect(caught).toContainEqual(['a', 0, 0.51]);
+      });
+
+      it('should only catch up the beat the start landed on', async () => {
+        // 16ths at 0.5 cps are 0.125s apart, so 0.13s late puts two of them behind
+        const source = waiting(0.2);
+        const pattern = sequence(...'abcdefghijklmnop');
+        const { env, triggers } = await setup({ pattern, source });
+        env.advanceTo(0.4);
+        const internal = triggers.length;
+        press(source, 0.5, 0.13);
+        env.advanceTo(0.5);
+        expect(fired(triggers).slice(internal, internal + 2)).toEqual([
+          ['a', 0, 0.51],
+          ['c', 0.125, 0.62],
+        ]);
+      });
+
+      it('should not catch up without a jump', async () => {
+        const source = waiting(0.1);
+        const { env, triggers } = await setup({ source });
+        env.advanceTo(0.4);
+        const internal = triggers.length;
+        press(source, 0.5, 0.03, false);
+        env.advanceTo(0.5);
+        expect(triggers.length).toBe(internal);
+      });
+
+      it('should not catch up without catchup', async () => {
+        const source = waiting(undefined);
+        const { env, triggers } = await setup({ source });
+        env.advanceTo(0.4);
+        const internal = triggers.length;
+        press(source, 0.5, 0.03);
+        env.advanceTo(0.5);
+        expect(triggers.length).toBe(internal);
+      });
+
+      it('should change nothing for a running leader', async () => {
+        const source = { ...linearSource({ t0: 0.2, cps: 0.5 }), catchup: 0.1 };
+        const { env, triggers } = await setup({ source });
+        env.advanceTo(2.5);
+        expect(fired(triggers)).toEqual([
+          ['a', 0, 0.2],
+          ['b', 0.5, 1.2],
+          ['a', 1, 2.2],
+        ]);
+      });
+
+      describe('wake', () => {
+        it('should schedule the beat right away', async () => {
+          const source = waiting(0.1);
+          const { env, cyclist, triggers } = await setup({ source });
+          env.advanceTo(0.4);
+          env.moveTo(0.43); // the clock locks between two ticks
+          press(source, 0.43, 0.02);
+          cyclist.wake();
+          expect(fired(triggers).slice(1)).toEqual([['a', 0, 0.44]]);
+          env.advanceTo(1.5);
+          expect(fired(triggers).slice(1)).toEqual([
+            ['a', 0, 0.44],
+            ['b', 0.5, 1.41],
+          ]);
+        });
+
+        it('should play the beat on time when it is still ahead', async () => {
+          // a leader that keeps clocking while stopped: its start comes before its downbeat
+          const source = waiting(0.1);
+          const { env, cyclist, triggers } = await setup({ source });
+          env.advanceTo(0.4);
+          env.moveTo(0.43);
+          press(source, 0.43, -0.01);
+          cyclist.wake();
+          expect(fired(triggers).slice(1)).toEqual([['a', 0, 0.44]]);
+        });
+
+        it('should play the first beat on time with a nudge', async () => {
+          const source = waiting(0.1, 0.03);
+          const { env, cyclist, triggers } = await setup({ source });
+          env.advanceTo(0.4);
+          env.moveTo(0.43);
+          press(source, 0.43, 0.02);
+          cyclist.wake();
+          expect(fired(triggers).slice(1)).toEqual([['a', 0, 0.44]]);
+        });
+
+        it('should catch up from when the beat is triggered, not when the tick began', async () => {
+          const source = waiting(0.1);
+          const { env, cyclist, triggers } = await setup({ source });
+          env.advanceTo(0.4);
+          env.moveTo(0.43);
+          press(source, 0.43, 0.02);
+          const query = cyclist.pattern.queryArc;
+          cyclist.pattern = {
+            queryArc: (...args) => {
+              env.moveTo(0.45); // a slow first query
+              return query(...args);
+            },
+          };
+          cyclist.wake();
+          expect(fired(triggers).slice(1)).toEqual([['a', 0, 0.46]]);
+        });
+
+        it('should do nothing while the source is not running', async () => {
+          const source = waiting(0.1);
+          const { env, cyclist, triggers } = await setup({ source });
+          env.advanceTo(0.4);
+          const internal = triggers.length;
+          cyclist.wake();
+          expect(triggers.length).toBe(internal);
+          expect(cyclist.clockInCharge).toBe(false);
+        });
+      });
+    });
+
+    it('should ignore setcps, and go back to the internal clock when released', async () => {
       const source = linearSource({ t0: 0.3, cps: 0.5 });
       const { env, cyclist, triggers } = await setup({ source });
       env.advanceTo(1.2);
@@ -291,10 +478,10 @@ describe('Cyclist', () => {
       expect(cyclist.clockSource).toBe(null);
       env.advanceTo(3.5);
       expect(fired(triggers)).toEqual([
-        // on the leader's timeline while following...
+        // on the leader's timeline
         ['a', 0, 0.3],
         ['b', 0.5, 1.3],
-        // ...and back on the internal one, which has its own output latency, once released
+        // then the internal one, with its own latency
         ['a', 1, 2.4],
         ['b', 1.5, 3.4],
       ]);

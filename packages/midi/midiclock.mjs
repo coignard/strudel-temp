@@ -1,52 +1,50 @@
 /*
-midiclock.mjs - follow an incoming MIDI clock: wires a WebMIDI input to the scheduler through a MidiClockFollower
+midiclock.mjs - follow an incoming MIDI clock
 Copyright (C) 2026 Strudel contributors - see <https://codeberg.org/uzu/strudel/src/branch/main/packages/midi/midiclock.mjs>
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details. You should have received a copy of the GNU Affero General Public License along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { WebMidi } from 'webmidi';
-import { getClockSource, isPattern, logger, setClockSource, silence } from '@strudel/core';
-import { getClockBridge } from '@strudel/webaudio';
+import { getClockSource, isPattern, logger, setClockSource, silence, wakeScheduler } from '@strudel/core';
+import { getAudioContext, getClockBridge } from '@strudel/webaudio';
 import { enableWebMidi } from './midi.mjs';
 import { getDevice, getMidiDeviceNamesString } from './util.mjs';
 import { MidiClockFollower, isClockMessage } from './clockfollower.mjs';
 
-// the one clock being followed: { input, options, follower, device, detach }
+// the clock being followed: { input, options, follower, device, detach }
 let active = null;
 
-// the MIDI clock being followed right now, or null: { input, options, follower, device }
-export function getMidiClock() {
-  return active;
+const sameOptions = (a, b) =>
+  a.beatsPerCycle === b.beatsPerCycle && a.window === b.window && a.stallSeconds === b.stallSeconds;
+
+// what the audio path adds on top of the scheduled time, for lining up with nudge
+function outputLatency() {
+  const ctx = getAudioContext();
+  const seconds = ctx.outputLatency || ctx.baseLatency;
+  return seconds ? `, output latency ${Math.round(seconds * 1000)}ms` : '';
 }
 
-const sameOptions = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
 /**
- * MIDI clock in: follows the MIDI clock on a MIDI input, so another device's tempo and bar position
- * drive the scheduler. 24 clocks make a quarter note and 4 quarter notes a cycle, unless
- * `beatsPerCycle` says otherwise. Until that clock actually arrives you keep playing on the
- * internal clock at whatever `setcps` says, so hitting play always makes sound; the first clocks
- * relocate you to the sender's position. From then on start, stop, continue and song position are
- * followed and `setcps` is ignored. If the clock then goes away, playback carries on locally at its
- * last tempo rather than falling silent, and re-anchors if it comes back; only a stop from a sender
- * that is still there holds. Pass `false` to go back to the internal clock at the last tempo.
- * A tempo change is heard after about 0.3s, which is how far ahead events are scheduled.
+ * Follows the MIDI clock on a MIDI input, so another device's tempo, bar position, start and stop drive
+ * the scheduler. Until the clock arrives, and if it goes away, the internal clock keeps playing.
+ * Pass `false` to go back to the internal clock at the last tempo.
  *
  * @name midiclock
  * @tags external_io, midi
  * @param {string | number | false} input MIDI device name or index (defaulting to 0), or false to stop following
- * @param {object} options `beatsPerCycle` (4), `window` (24, how many of the latest clocks the tempo is measured over: longer smooths jitter, shorter follows tempo ramps closer), `stallSeconds` (1, a longer gap in the clock holds playback), `nudge` (0, seconds to shift playback later or earlier against the sender, to trim the audio path), `shift` (0, quarter notes to move the position by: a clock stream carries no bar or beat, so joining one already running needs lining up by ear)
+ * @param {object} options `beatsPerCycle`, `window`, `stallSeconds`, `nudge`, `shift` and `catchup`, see the MIDI page
  * @example
  * await midiclock('IAC Driver Bus 1')
  * $: s("bd sd").bank("tr909")
  * @example
- * // one cycle per quarter note pair
+ * // two beats to the cycle
  * await midiclock('IAC Driver Bus 1', { beatsPerCycle: 2 })
  * $: note("c e g b").s("sawtooth")
  */
 export async function midiclock(input, options = {}) {
-  if (input === false || input === null || input === 'off') {
-    return midiclockOff();
+  if (input === false || input === null) {
+    stopFollowing();
+    return silence;
   }
   if (isPattern(input)) {
     throw new Error(
@@ -56,14 +54,14 @@ export async function midiclock(input, options = {}) {
     );
   }
   await enableWebMidi();
-  const { beatsPerCycle = 4, window = 24, stallSeconds = 1, nudge = 0, shift = 0 } = options;
-  const settings = { beatsPerCycle, window, stallSeconds, nudge, shift };
-  if (active && active.input === input && sameOptions({ ...active.options, nudge, shift }, settings)) {
-    // nudge and shift are for lining up by ear, so they take effect without dropping the lock
+  const { beatsPerCycle = 4, window = 24, stallSeconds = 1, nudge = 0, shift = 0, catchup = 0.2 } = options;
+  const settings = { beatsPerCycle, window, stallSeconds, nudge, shift, catchup };
+  if (active && active.input === input && sameOptions(active.options, settings)) {
+    // same clock: keep the lock, nudge, shift and catchup apply as they are
     active.follower.nudge = nudge;
     active.follower.shift = shift;
+    active.follower.catchup = catchup;
     active.options = settings;
-    // re-evaluating the same code keeps the lock
     if (getClockSource() !== active.follower) {
       setClockSource(active.follower);
     }
@@ -80,16 +78,13 @@ export async function midiclock(input, options = {}) {
       switch (type) {
         case 'lock':
           lastTempoLog = performance.now();
-          logger(`[midi] clock locked: ${f.bpm.toFixed(1)} bpm from "${name()}"`);
+          logger(`[midi] clock locked: ${f.bpm.toFixed(1)} bpm from "${name()}"${outputLatency()}`);
           break;
         case 'tempo':
           if (performance.now() - lastTempoLog > 2000) {
             lastTempoLog = performance.now();
             logger(`[midi] clock: ${f.bpm.toFixed(1)} bpm`);
           }
-          break;
-        case 'stall':
-          logger(`[midi] clock from "${name()}" stopped arriving, playing on the internal clock`, 'warning');
           break;
         case 'start':
           logger('[midi] clock: start');
@@ -114,7 +109,7 @@ export async function midiclock(input, options = {}) {
     if (!bytes || !isClockMessage(bytes[0])) {
       return;
     }
-    // WebMIDI stamps messages in performance.now() ms; the scheduler runs on the audio context clock
+    // WebMIDI stamps messages in performance.now() ms, the scheduler runs on the audio clock
     const time = getClockBridge().getAudioContextTime(e.timestamp);
     if (!Number.isFinite(time)) {
       if (!warnedClock) {
@@ -123,7 +118,13 @@ export async function midiclock(input, options = {}) {
       }
       return;
     }
+    const { generation } = follower;
+    const running = follower.isRunning(time);
     follower.feed(bytes, time);
+    // a start, song position or lock: schedule now instead of on the next tick
+    if (follower.isRunning(time) && (!running || follower.generation !== generation)) {
+      wakeScheduler();
+    }
   };
   const attach = (device) => {
     state.device = device;
@@ -142,10 +143,7 @@ export async function midiclock(input, options = {}) {
       state.device.removeListener('midimessage', listener);
       state.device = null;
       follower.leaderGone();
-      logger(
-        `[midi] clock device disconnected: ${e.port.name}, playing on the internal clock until it comes back`,
-        'warning',
-      );
+      logger(`[midi] clock device disconnected: ${e.port.name}, playing on the internal clock`, 'warning');
     }
   };
   WebMidi.addListener('connected', onConnected);
@@ -171,8 +169,8 @@ export async function midiclock(input, options = {}) {
   return silence;
 }
 
-// back to the internal clock, at the leader's last tempo. Same as midiclock(false)
-export function midiclockOff() {
+// back to the internal clock, at the leader's last tempo
+function stopFollowing() {
   if (active) {
     const { follower } = active;
     active.detach();
@@ -181,5 +179,4 @@ export function midiclockOff() {
       setClockSource(null);
     }
   }
-  return silence;
 }

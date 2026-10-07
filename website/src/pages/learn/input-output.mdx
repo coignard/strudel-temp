@@ -24,13 +24,33 @@ Strudel supports MIDI without any additional software (thanks to [webmidi](https
 
 <JsDoc client:idle name="midikeys" h={0} />
 
-## midiclock(inputName?)
+## midiclock(inputName?, options?)
 
-Follow the MIDI clock of another device: its tempo, bar position and start / stop drive Strudel.
-Until that clock arrives, and again if it goes away, you keep playing on the internal clock, so play
-always makes sound.
+Follow the MIDI clock of another device: its tempo, bar position and start / stop drive Strudel, and
+`setcps` is ignored. Until that clock arrives, and again if it goes away, you keep playing on the
+internal clock, so play always makes sound.
 
 <JsDoc client:idle name="midiclock" h={0} />
+
+<details>
+<summary>Available Options</summary>
+
+| Option        | Type   | Default | Description                                                                         |
+| ------------- | ------ | ------- | ----------------------------------------------------------------------------------- |
+| beatsPerCycle | number | 4       | Quarter notes per cycle                                                             |
+| window        | number | 24      | Clocks the tempo is measured over. Longer is smoother, shorter follows ramps closer |
+| stallSeconds  | number | 1       | A longer gap in the clock means the device went away                                |
+| nudge         | number | 0       | Seconds to play later (or earlier, if negative) than the clock                      |
+| shift         | number | 0       | Quarter notes to move the position by, to line up with a clock that is running      |
+| catchup       | number | 0.2     | Seconds the first beat after a start may be late and still play                     |
+
+</details>
+
+The first beat after the device starts can only be played once its first clock has arrived, so it is
+a little late. To have it on time, delay the device's audio against its clock (in Ableton Live this is
+the Sync Delay of the MIDI port) and `nudge` Strudel by the same amount.
+
+With sync enabled in the settings, only the tab that calls `midiclock` follows the clock.
 
 ## midi(outputName?,options?)
 

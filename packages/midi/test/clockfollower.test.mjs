@@ -57,13 +57,13 @@ function noise(seed) {
 }
 
 describe('fitLine', () => {
-  it('recovers slope and intercept of exact samples', () => {
+  it('should recover slope and intercept', () => {
     const fit = fitLine([0, 1, 2, 3].map((n) => ({ t: 10 + n * 0.5, n: n + 7 })));
     expect(fit.t0).toBe(10);
     expect(fit.b).toBeCloseTo(2, 9);
     expect(fit.a).toBeCloseTo(7, 9);
   });
-  it('is null when all samples share a time', () => {
+  it('should be null when all samples share a time', () => {
     expect(
       fitLine([
         { t: 1, n: 0 },
@@ -74,7 +74,7 @@ describe('fitLine', () => {
 });
 
 describe('MidiClockFollower', () => {
-  it('locks on the second clock', () => {
+  it('should lock on the second clock', () => {
     const follower = new MidiClockFollower();
     expect(follower.isRunning(0)).toBe(false);
     follower.feed(CLOCK, 1);
@@ -83,7 +83,7 @@ describe('MidiClockFollower', () => {
     expect(follower.isRunning(1.1)).toBe(true);
   });
 
-  it('measures a steady clock exactly and maps both ways', () => {
+  it('should measure a steady clock', () => {
     const times = steadyClocks(120, 48, 1);
     const { follower, events } = follow(times);
     expect(follower.isRunning(2)).toBe(true);
@@ -99,7 +99,7 @@ describe('MidiClockFollower', () => {
     expect(follower.timeAt(follower.cycleAt(2.345))).toBeCloseTo(2.345, 9);
   });
 
-  it('follows a tempo ramp with the lag of half a window', () => {
+  it('should follow a tempo ramp', () => {
     const rate = 3; // 100 -> 160 bpm over 20s
     const times = rampClocks(100, rate, 20);
     const follower = new MidiClockFollower();
@@ -113,17 +113,17 @@ describe('MidiClockFollower', () => {
     });
     expect(checks.length).toBeGreaterThanOrEqual(3);
     checks.forEach(([, measured, expected]) => {
-      // the fit sits at the middle of the window: ~0.25s behind, 0.75 bpm, and never ahead
+      // the fit lags by half a window, never ahead
       expect(measured).toBeLessThan(expected);
       expect(measured).toBeGreaterThan(expected * 0.985);
     });
     expect(follower.bpm).toBeGreaterThan(157);
-    // position stays right despite the lag: clock k is at k/96 cycles
+    // clock k is at k/96 cycles
     const k = times.length - 1;
     expect(Math.abs(follower.cycleAt(times.at(-1)) - k / 96) * 96).toBeLessThan(0.2);
   });
 
-  it('is stable against timestamp jitter', () => {
+  it('should be stable against jitter', () => {
     const rand = noise(42);
     const times = steadyClocks(120, 96).map((t) => t + rand() * 0.001); // +-1ms
     const { follower } = follow(times);
@@ -132,7 +132,7 @@ describe('MidiClockFollower', () => {
     expect(Math.abs(follower.cycleAt(k * period(120)) - k / 96) * 96).toBeLessThan(0.1);
   });
 
-  it('start puts the next clock at position 0', () => {
+  it('should put the clock after a start at 0', () => {
     const times = steadyClocks(120, 10);
     const { follower, events } = follow(times);
     expect(follower.position).toBeCloseTo(9 / 96, 12);
@@ -149,7 +149,7 @@ describe('MidiClockFollower', () => {
     expect(events).toEqual(['lock', 'start']);
   });
 
-  it('song position pointer puts the next clock at that 16th', () => {
+  it('should put the clock after a song position at that 16th', () => {
     const times = steadyClocks(120, 10);
     const { follower } = follow(times);
     const next = 10 * period(120);
@@ -164,14 +164,14 @@ describe('MidiClockFollower', () => {
     expect(follower.position).toBeCloseTo((261 * 6) / 96, 12);
   });
 
-  it('stop holds the position while still measuring the tempo, continue resumes', () => {
+  it('should hold the position while stopped', () => {
     const times = steadyClocks(120, 20);
     const { follower, events } = follow(times);
     const t = 20 * period(120);
     expect(follower.isRunning(times.at(-1))).toBe(true);
     follower.feed([MIDI_STOP], t - 0.001);
     expect(follower.isRunning(t)).toBe(false);
-    // the leader keeps clocking while stopped, at a new tempo (more than a window of clocks)
+    // the leader keeps clocking while stopped, at a new tempo
     steadyClocks(130, 30, t).forEach((time) => follower.feed(CLOCK, time));
     expect(follower.isRunning(t + 0.1)).toBe(false);
     expect(follower.position).toBeCloseTo(19 / 96, 12);
@@ -186,23 +186,77 @@ describe('MidiClockFollower', () => {
     expect(events.filter((e) => e !== 'tempo')).toEqual(['lock', 'stop', 'continue', 'lock']);
   });
 
-  it('notices a stalled clock and re-locks keeping its position', () => {
+  it('should notice a stalled clock', () => {
     const times = steadyClocks(120, 20);
     const { follower, events } = follow(times);
     const last = times.at(-1);
     expect(follower.isRunning(last + 0.5)).toBe(true);
     expect(follower.isRunning(last + 1.5)).toBe(false);
-    expect(events).toEqual(['lock', 'stall']);
+    expect(events).toEqual(['lock']);
+    // back on the first clock, at the last tempo, keeping the position
     const back = last + 3;
     follower.feed(CLOCK, back);
-    expect(follower.isRunning(back)).toBe(false);
+    expect(follower.isRunning(back)).toBe(true);
+    expect(events).toEqual(['lock', 'lock']);
+    expect(follower.bpm).toBeCloseTo(120, 6);
+    expect(follower.cycleAt(back)).toBeCloseTo(20 / 96, 9);
     follower.feed(CLOCK, back + period(120));
-    expect(follower.isRunning(back + period(120))).toBe(true);
     expect(follower.bpm).toBeCloseTo(120, 6);
     expect(follower.cycleAt(back + period(120))).toBeCloseTo(21 / 96, 9);
   });
 
-  it('reports tempo changes of a bpm or more', () => {
+  it('should report a lock when it happens, not when asked', () => {
+    const { follower, events } = follow(steadyClocks(120, 2));
+    expect(events).toEqual(['lock']);
+    follower.isRunning(0.1);
+    follower.isRunning(5);
+    follower.isRunning(0.1);
+    expect(events).toEqual(['lock']);
+  });
+
+  it('should wait for the first clock after a quiet stop', () => {
+    // a leader that sends no clock while stopped, started again half a second later
+    const f = new MidiClockFollower();
+    f.feed([MIDI_START], 0);
+    const times = steadyClocks(120, 48, 0.01);
+    times.forEach((t) => f.feed(CLOCK, t));
+    f.feed([MIDI_STOP], times.at(-1) + 0.005);
+    const restart = times.at(-1) + 0.5;
+    f.feed([MIDI_START], restart);
+    expect(f.isRunning(restart)).toBe(false);
+    expect(f.isStopped()).toBe(true);
+    expect(f.cycleAt(restart)).toBe(0);
+    // locks on its first clock, at the last tempo
+    const first = restart + 0.002;
+    f.feed(CLOCK, first);
+    expect(f.isRunning(first)).toBe(true);
+    expect(f.bpm).toBeCloseTo(120, 6);
+    expect(f.timeAt(0)).toBeCloseTo(first, 9);
+    steadyClocks(120, 12, first)
+      .slice(1)
+      .forEach((t) => f.feed(CLOCK, t));
+    expect(f.bpm).toBeCloseTo(120, 6);
+    expect(f.timeAt(0)).toBeCloseTo(first, 9);
+    expect(f.timeAt(0.25)).toBeCloseTo(first + 24 * period(120), 9);
+  });
+
+  it('should run from a start when the leader clocks while stopped', () => {
+    const f = new MidiClockFollower();
+    f.feed([MIDI_START], 0);
+    const times = steadyClocks(120, 48, 0.01);
+    times.forEach((t) => f.feed(CLOCK, t));
+    f.feed([MIDI_STOP], times.at(-1) + 0.005);
+    const more = steadyClocks(120, 24, times.at(-1) + period(120));
+    more.forEach((t) => f.feed(CLOCK, t));
+    const start = more.at(-1) + 0.005;
+    f.feed([MIDI_START], start);
+    // the downbeat is the next clock, which is still to come
+    expect(f.isRunning(start)).toBe(true);
+    expect(f.timeAt(0)).toBeCloseTo(more.at(-1) + period(120), 9);
+    expect(f.cycleAt(start)).toBeLessThan(0);
+  });
+
+  it('should report tempo changes', () => {
     const times = rampClocks(100, 3, 10);
     const { follower, events } = follow(times);
     const tempoReports = events.filter((e) => e === 'tempo').length;
@@ -210,7 +264,7 @@ describe('MidiClockFollower', () => {
     expect(Math.abs(follower.reportedBpm - follower.bpm)).toBeLessThan(1);
   });
 
-  it('forgets a stop once the device is gone, so the scheduler does not hold for a dead leader', () => {
+  it('should forget a stop once the device is gone', () => {
     const f = new MidiClockFollower({});
     let t = 0;
     f.feed([MIDI_START], t);
@@ -221,12 +275,13 @@ describe('MidiClockFollower', () => {
     f.feed([MIDI_STOP], (t += 0.02));
     expect(f.isStopped()).toBe(true);
     expect(f.isRunning(t)).toBe(false);
-    // unplugged while stopped: the transport state it left behind must not outlive it
+    // unplugged while stopped
     f.leaderGone();
     expect(f.isStopped()).toBe(false);
+    expect(f.isRunning(t)).toBe(false);
   });
 
-  it('shift moves the position by whole or part beats, for lining up by ear', () => {
+  it('should shift the position', () => {
     const plain = new MidiClockFollower({});
     const shifted = new MidiClockFollower({ shift: 1 }); // one quarter note later
     let t = 0;
@@ -238,14 +293,13 @@ describe('MidiClockFollower', () => {
       plain.feed([MIDI_CLOCK], t);
       shifted.feed([MIDI_CLOCK], t);
     }
-    // one quarter note of a four-beat cycle is a quarter of a cycle
+    // a quarter note is a quarter of a cycle
     expect(shifted.position - plain.position).toBeCloseTo(0.25, 10);
     expect(shifted.cycleAt(t) - plain.cycleAt(t)).toBeCloseTo(0.25, 10);
-    // and timeAt stays its exact inverse
     expect(shifted.timeAt(shifted.cycleAt(t))).toBeCloseTo(t, 9);
   });
 
-  it('moving shift while running relocates, so the scheduler re-anchors instead of bursting', () => {
+  it('should count a shift as a jump', () => {
     const f = new MidiClockFollower({});
     f.feed([MIDI_START], 0);
     let t = 0;
@@ -253,15 +307,34 @@ describe('MidiClockFollower', () => {
       f.feed([MIDI_CLOCK], (t = (i + 1) * 0.02));
     }
     const before = { generation: f.generation, cycle: f.cycleAt(t) };
-    f.shift = 1; // a quarter note later, applied live
+    f.shift = 1;
     expect(f.generation).toBe(before.generation + 1);
     expect(f.cycleAt(t) - before.cycle).toBeCloseTo(0.25, 10);
-    // setting the same value again is not a relocation
+    // the same value again is no jump
     f.shift = 1;
     expect(f.generation).toBe(before.generation + 1);
   });
 
-  it('ignores what it cannot use', () => {
+  it('should leave the beat a start landed on within catchup', () => {
+    const f = new MidiClockFollower();
+    expect(f.catchup).toBe(0.2);
+    expect(f.jumpCycle).toBe(undefined);
+    f.feed([MIDI_START], 0);
+    expect(f.jumpCycle).toBe(0);
+    f.feed(CLOCK, 0); // the downbeat
+    f.feed(CLOCK, period(120)); // locks
+    const tick = 0.05;
+    expect(f.isRunning(tick)).toBe(true);
+    expect(f.cycleAt(tick)).toBeGreaterThan(0);
+    expect(f.jumpCycle).toBeGreaterThanOrEqual(f.cycleAt(tick - f.catchup));
+    expect(f.timeAt(f.jumpCycle)).toBeCloseTo(0, 9);
+    f.catchup = 0; // no jump
+    expect(f.generation).toBe(1);
+    f.feed([MIDI_SONG_POSITION, 16, 0], 0.1); // one cycle in
+    expect(f.jumpCycle).toBe(1);
+  });
+
+  it('should ignore what it cannot use', () => {
     const times = steadyClocks(120, 4);
     const { follower } = follow(times);
     expect(follower.feed([0x90, 60, 100], 5)).toBe(false);
