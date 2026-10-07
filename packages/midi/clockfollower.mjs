@@ -63,6 +63,8 @@ export class MidiClockFollower {
    * @param {number} options.nudge seconds added to every trigger time
    * @param {number} options.shift quarter notes added to the position
    * @param {number} options.catchup seconds the beat a start landed on may be late and still play
+   * @param {boolean} options.waitForClock stay silent until the leader's first clock, instead of
+   *   playing on the internal clock while it is not there yet
    * @param {function} options.onChange called with ('start' | 'stop' | 'continue' | 'position' | 'lock' | 'tempo', follower)
    * @param {number} options.tempoResolution bpm the tempo has to move by to report a 'tempo' change
    */
@@ -75,7 +77,10 @@ export class MidiClockFollower {
     nudge = 0,
     shift = 0,
     catchup = 0.2,
+    waitForClock = false,
   } = {}) {
+    this.waitForClock = waitForClock;
+    this.heard = false; // a leader has run at least once
     this.beatsPerCycle = beatsPerCycle;
     this.nudge = nudge;
     this.catchup = catchup;
@@ -143,6 +148,7 @@ export class MidiClockFollower {
     const running = this.isRunning(time);
     const used = this.handle(bytes, time);
     if (used && !running && this.isRunning(time)) {
+      this.heard = true;
       this.reportedBpm = this.bpm;
       this.emit('lock');
     }
@@ -248,6 +254,10 @@ export class MidiClockFollower {
     this.resync = false;
     this.fit = null;
     this.samples = [];
+  }
+  // armed with waitForClock and no leader heard yet: hold rather than play locally
+  get waiting() {
+    return this.waitForClock && !this.heard;
   }
   // stopped by the leader, or started and waiting for its first clock: hold
   isStopped() {

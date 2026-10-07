@@ -28,21 +28,23 @@ Strudel supports MIDI without any additional software (thanks to [webmidi](https
 
 Follow the MIDI clock of another device: its tempo, bar position and start / stop drive Strudel, and
 `setcps` is ignored. Until that clock arrives, and again if it goes away, you keep playing on the
-internal clock, so play always makes sound.
+internal clock, so play always makes sound. `waitForClock` instead stays silent until the device's
+first clock, for joining a leader rather than starting on your own.
 
 <JsDoc client:idle name="midiclock" h={0} />
 
 <details>
 <summary>Available Options</summary>
 
-| Option        | Type   | Default | Description                                                                         |
-| ------------- | ------ | ------- | ----------------------------------------------------------------------------------- |
-| beatsPerCycle | number | 4       | Quarter notes per cycle                                                             |
-| window        | number | 24      | Clocks the tempo is measured over. Longer is smoother, shorter follows ramps closer |
-| stallSeconds  | number | 1       | A longer gap in the clock means the device went away                                |
-| nudge         | number | 0       | Seconds to play later (or earlier, if negative) than the clock                      |
-| shift         | number | 0       | Quarter notes to move the position by, to line up with a clock that is running      |
-| catchup       | number | 0.2     | Seconds the first beat after a start may be late and still play                     |
+| Option        | Type    | Default | Description                                                                          |
+| ------------- | ------- | ------- | ------------------------------------------------------------------------------------ |
+| beatsPerCycle | number  | 4       | Quarter notes per cycle                                                              |
+| window        | number  | 24      | Clocks the tempo is measured over. Longer is smoother, shorter follows ramps closer  |
+| stallSeconds  | number  | 1       | A longer gap in the clock means the device went away                                 |
+| nudge         | number  | 0       | Seconds to play later (or earlier, if negative) than the clock                       |
+| shift         | number  | 0       | Quarter notes to move the position by, to line up with a clock that is running       |
+| catchup       | number  | 0.2     | Seconds the first beat after a start may be late and still play                      |
+| waitForClock  | boolean | false   | Stay silent until the device's first clock, instead of playing on the internal clock |
 
 </details>
 

@@ -113,6 +113,9 @@ export class Cyclist {
   externalWindow(phase, duration, now) {
     const source = this.clockSource;
     if (!source.isRunning(now)) {
+      if (source.waiting) {
+        return; // waitForClock: armed, nothing until the leader's first clock
+      }
       if (this.clockInCharge && source.isStopped?.()) {
         return; // stopped by the leader: hold
       }

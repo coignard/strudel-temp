@@ -26,13 +26,14 @@ function outputLatency() {
 
 /**
  * Follows the MIDI clock on a MIDI input, so another device's tempo, bar position, start and stop drive
- * the scheduler. Until the clock arrives, and if it goes away, the internal clock keeps playing.
- * Pass `false` to go back to the internal clock at the last tempo.
+ * the scheduler. Until the clock arrives, and if it goes away, the internal clock keeps playing —
+ * `waitForClock` instead stays silent until the leader's first clock, for joining a leader rather
+ * than starting on your own. Pass `false` to go back to the internal clock at the last tempo.
  *
  * @name midiclock
  * @tags external_io, midi
  * @param {string | number | false} input MIDI device name or index (defaulting to 0), or false to stop following
- * @param {object} options `beatsPerCycle`, `window`, `stallSeconds`, `nudge`, `shift` and `catchup`, see the MIDI page
+ * @param {object} options `beatsPerCycle`, `window`, `stallSeconds`, `nudge`, `shift`, `catchup` and `waitForClock`, see the MIDI page
  * @example
  * await midiclock('IAC Driver Bus 1')
  * $: s("bd sd").bank("tr909")
@@ -54,13 +55,22 @@ export async function midiclock(input, options = {}) {
     );
   }
   await enableWebMidi();
-  const { beatsPerCycle = 4, window = 24, stallSeconds = 1, nudge = 0, shift = 0, catchup = 0.2 } = options;
-  const settings = { beatsPerCycle, window, stallSeconds, nudge, shift, catchup };
+  const {
+    beatsPerCycle = 4,
+    window = 24,
+    stallSeconds = 1,
+    nudge = 0,
+    shift = 0,
+    catchup = 0.2,
+    waitForClock = false,
+  } = options;
+  const settings = { beatsPerCycle, window, stallSeconds, nudge, shift, catchup, waitForClock };
   if (active && active.input === input && sameOptions(active.options, settings)) {
     // same clock: keep the lock, nudge, shift and catchup apply as they are
     active.follower.nudge = nudge;
     active.follower.shift = shift;
     active.follower.catchup = catchup;
+    active.follower.waitForClock = waitForClock;
     active.options = settings;
     if (getClockSource() !== active.follower) {
       setClockSource(active.follower);

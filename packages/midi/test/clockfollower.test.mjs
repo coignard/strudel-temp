@@ -264,6 +264,24 @@ describe('MidiClockFollower', () => {
     expect(Math.abs(follower.reportedBpm - follower.bpm)).toBeLessThan(1);
   });
 
+  it('should wait for a leader when waitForClock is set', () => {
+    const f = new MidiClockFollower({ waitForClock: true });
+    expect(f.waiting).toBe(true);
+    let t = 0;
+    f.feed([MIDI_START], t);
+    expect(f.waiting).toBe(true); // a start is not a clock
+    for (let i = 0; i < 24; i++) {
+      f.feed([MIDI_CLOCK], (t += 0.02));
+    }
+    expect(f.waiting).toBe(false);
+    f.feed([MIDI_STOP], (t += 0.02));
+    expect(f.waiting).toBe(false); // a leader that stopped is still a leader
+  });
+
+  it('should not wait without waitForClock', () => {
+    expect(new MidiClockFollower({}).waiting).toBe(false);
+  });
+
   it('should forget a stop once the device is gone', () => {
     const f = new MidiClockFollower({});
     let t = 0;

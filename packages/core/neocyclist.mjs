@@ -53,7 +53,7 @@ export class NeoCyclist {
       if (!source) {
         return false;
       }
-      if (source.isRunning(currentTime) || (this.clockInCharge && source.isStopped?.())) {
+      if (source.isRunning(currentTime) || source.waiting || (this.clockInCharge && source.isStopped?.())) {
         return true;
       }
       if (this.clockInCharge) {
@@ -72,7 +72,7 @@ export class NeoCyclist {
     this.processExternal = (currentTime) => {
       const source = this.clockSource;
       if (this.started === false || !source.isRunning(currentTime)) {
-        return; // stopped or stalled: hold
+        return; // stopped, stalled, or waiting for the leader's first clock: hold
       }
       this.clockInCharge = true;
       this.cps = source.cps;
