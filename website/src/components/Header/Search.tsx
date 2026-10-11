@@ -3,9 +3,13 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import '@pagefind/default-ui/css/ui.css';
 import './Search.css';
 
+// Same keys as DocSearch: a letter or digit typed while the search button has focus starts a search.
+const TYPE_TO_SEARCH_KEY = /^[a-zA-Z0-9]$/;
+
 export default function Search() {
   const [isOpen, setIsOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const initialized = useRef(false);
 
   const focusInput = useCallback((query: string) => {
@@ -71,11 +75,12 @@ export default function Search() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isOpen || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (['INPUT', 'TEXTAREA'].includes((e.target as Element).tagName)) return;
-      if (e.key === '/') {
+      const target = e.target as HTMLElement;
+      const isEditing = target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
+      if (e.key === '/' && !isEditing) {
         e.preventDefault();
         onOpen();
-      } else if (e.key.length === 1) {
+      } else if (document.activeElement === buttonRef.current && TYPE_TO_SEARCH_KEY.test(e.key)) {
         onInput(e);
       }
     };
@@ -85,7 +90,12 @@ export default function Search() {
 
   return (
     <>
-      <button type="button" onClick={onOpen} className="rounded-md bg-slate-900 w-full px-2 search-button">
+      <button
+        type="button"
+        ref={buttonRef}
+        onClick={onOpen}
+        className="rounded-md bg-slate-900 w-full px-2 search-button"
+      >
         <svg width="24" height="24" fill="none">
           <path
             d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
