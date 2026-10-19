@@ -25,10 +25,13 @@ function runInfix(left, symbol, right, ops) {
       return left * right;
     case '/':
       return left / right;
+    case '%':
+      // Haskell's Ratio constructor (Data.Ratio); approximated as a plain
+      // float division since JS has no exact rational type
+      return left / right;
     case '$':
       return left(right);
     case '&':
-      console.log('right', right);
       return right(left);
     case '.':
       return (x) => left(right(x));
@@ -58,9 +61,18 @@ export function run(node, scope, ops = {}) {
   switch (node.type) {
     case 'ERROR':
       throw new Error(`invalid syntax: "${node.text}"`);
+    // `haskell` (the tree root) and `declarations` can both have a `comment`
+    // as a direct child — a `-- note` line can sit before/after/between
+    // real statements, or (haskell only) be the ENTIRE buffer with no
+    // `declarations` child at all. Comments carry no value, so both cases
+    // skip them rather than either crashing (>1 non-leaf children hits the
+    // generic "unhandled branch type" fallback below) or letting one
+    // overwrite `result` with undefined.
+    case 'haskell':
     case 'declarations':
       let result;
       node.children.forEach((declaration) => {
+        if (declaration.type === 'comment') return;
         result = runInScope(declaration);
       });
       return result;
@@ -78,11 +90,16 @@ export function run(node, scope, ops = {}) {
       const [fvariable, fpatterns, fbody] = node.children;
       scope[fvariable.text] = curry(fpatterns.children, fbody, scope, ops);
       return scope[fvariable.text];
-    case 'list': {
+    case 'list':
+    case 'tuple': {
+      // both are [ '(' or '[', elem, ',', elem, ..., ')' or ']' ] — elements
+      // sit at the odd indices regardless of arity
       return node.children
         .filter((_, i) => i % 2 === 1) // elements are at odd indices
         .map((node) => runInScope(node));
     }
+    case 'negation':
+      return -runInScope(node.children[1]);
     case 'match':
       if (node.children[0].text !== '=' || node.children.length !== 2) {
         throw new Error('match node so far only support simple assignments');
@@ -107,9 +124,11 @@ export function run(node, scope, ops = {}) {
     case 'apply':
       return runApply(node, scope, ops);
     case 'left_section': {
+      // (x #) = \y -> x # y — the captured value is the left operand, the
+      // applied argument is the right one (opposite of right_section below).
       const [_, b, op] = node.children;
-      const right = runInScope(b);
-      return (left) => runInfix(left, op.text, right, ops);
+      const left = runInScope(b);
+      return (right) => runInfix(left, op.text, right, ops);
     }
     case 'right_section': {
       const [_, op, b] = node.children;
@@ -119,6 +138,12 @@ export function run(node, scope, ops = {}) {
     case 'parens':
       if (node.children.length !== 3) throw new Error('expected 3 children for node type parens');
       return runInScope(node.children[1]);
+    case 'comment':
+      // carries no value; reached directly when the whole evaluated buffer
+      // (or block, under block-based eval) is just a comment line — e.g.
+      // haskell's root node has a single `comment` child with no
+      // `declarations` sibling at all in that case
+      return undefined;
     default:
       if (node.children.length === 0) {
         throw new Error('unhandled leaf type ' + node.type);
