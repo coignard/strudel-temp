@@ -9,8 +9,23 @@ import { loadParser, parse } from 'hs2js';
 // Tidal snippets mostly only ever use let/in/where, but the grammar is a
 // full Haskell grammar, so the rest are included defensively.
 const KEYWORDS = new Set([
-  'let', 'in', 'where', 'case', 'of', 'if', 'then', 'else', 'do', 'class',
-  'instance', 'data', 'type', 'newtype', 'import', 'module', 'deriving',
+  'let',
+  'in',
+  'where',
+  'case',
+  'of',
+  'if',
+  'then',
+  'else',
+  'do',
+  'class',
+  'instance',
+  'data',
+  'type',
+  'newtype',
+  'import',
+  'module',
+  'deriving',
 ]);
 
 // Maps a tree-sitter-haskell node to a highlight tag, or null to leave it

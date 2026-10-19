@@ -18,9 +18,8 @@ export function SyntaxModeSelector({ target, onChange, isDisabled }) {
       {target === syntaxModes.tidal && (
         <div>
           <p className="text-sm italic">
-            ⚠ Experimental: real Tidal-Haskell syntax. <code>slider(...)</code> widgets aren't
-            rendered in this mode yet, and mini-notation locations aren't highlighted while
-            playing.
+            ⚠ Experimental: real Tidal-Haskell syntax. <code>slider(...)</code> widgets aren't rendered in this mode
+            yet, and mini-notation locations aren't highlighted while playing.
           </p>
         </div>
       )}

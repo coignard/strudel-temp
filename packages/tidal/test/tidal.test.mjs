@@ -134,7 +134,7 @@ describe("tidal.mjs registerStdlib: sometimesBy' family", () => {
   });
 });
 
-describe("tidal.mjs registerStdlib: ghost family", () => {
+describe('tidal.mjs registerStdlib: ghost family', () => {
   const stdlib = registerStdlib({});
   const f = (x) => x; // identity, so this test is purely about the layering/timing, not ghost's control-value chain
 
@@ -216,12 +216,12 @@ describe('tidal.mjs registerStdlib: wedge/sew/while/select/selectF', () => {
   const stdlib = registerStdlib({});
 
   // _wedge t p p' = overlay (fastGap (1/t) p) (t `rotR` fastGap (1/(1-t)) p')
-  it('wedge t squashes p into the first t of the cycle and p\' into the rest', () => {
+  it("wedge t squashes p into the first t of the cycle and p' into the rest", () => {
     const result = stdlib.wedge(0.25)(s(m('bd sn')))(s(m('hh hh hh hh')));
     expect(fmt(result)).toStrictEqual(['0:bd', '1/8:sn', '1/4:hh', '7/16:hh', '5/8:hh', '13/16:hh']);
   });
 
-  it('wedge 0/1 are the pure p\'/p edge cases', () => {
+  it("wedge 0/1 are the pure p'/p edge cases", () => {
     sameFirst(stdlib.wedge(0)(s(m('bd')))(s(m('hh'))), s(m('hh')));
     sameFirst(stdlib.wedge(1)(s(m('bd')))(s(m('hh'))), s(m('bd')));
   });
@@ -284,8 +284,14 @@ describe('tidal.mjs registerStdlib: contrast/contrastBy/contrastRange/fix/unfix'
   // fix f = contrast f id ; unfix = contrast id f
   it('fix applies f only to matching events, unfix only to non-matching ones', () => {
     const pat = n(m('0 1 2'));
-    sameFirst(stdlib.fix((p) => p.add(n(10)))(n(m('1')))(pat), stdlib.contrast((p) => p.add(n(10)))((x) => x)(n(m('1')))(pat));
-    sameFirst(stdlib.unfix((p) => p.add(n(10)))(n(m('1')))(pat), stdlib.contrast((x) => x)((p) => p.add(n(10)))(n(m('1')))(pat));
+    sameFirst(
+      stdlib.fix((p) => p.add(n(10)))(n(m('1')))(pat),
+      stdlib.contrast((p) => p.add(n(10)))((x) => x)(n(m('1')))(pat),
+    );
+    sameFirst(
+      stdlib.unfix((p) => p.add(n(10)))(n(m('1')))(pat),
+      stdlib.contrast((x) => x)((p) => p.add(n(10)))(n(m('1')))(pat),
+    );
   });
 
   // contrastRange: matcher's value at each key is a [lo,hi] pair
@@ -382,7 +388,7 @@ describe('tidal.mjs registerStdlib: rolled/rolledBy/rolledWith', () => {
   // group ("chord") progressively within the group, clipped to what's
   // left of its whole. Verified in a standalone script before writing
   // this test.
-  it('rolledWith staggers a chord\'s onsets forward for positive t', () => {
+  it("rolledWith staggers a chord's onsets forward for positive t", () => {
     const result = stdlib.rolledWith(1 / 4)(n(m('[0,4,7]')));
     expect(chordHaps(result)).toStrictEqual(['0-1:n=0', '1/12-1:n=4', '1/6-1:n=7']);
   });
@@ -419,7 +425,7 @@ describe('tidal.mjs registerStdlib: chooseBy/choose/cycleChoose/wchooseBy/wchoos
   // name match: Strudel's own top-level `choose` is variadic
   // (choose(a,b,c)), not list-taking, so binding Tidal's list-taking
   // `choose` needed a small wrapper, not a direct alias.
-  it('choose picks from a list (unlike Strudel\'s own variadic choose export)', () => {
+  it("choose picks from a list (unlike Strudel's own variadic choose export)", () => {
     sameFirst(stdlib.choose(['a', 'b', 'c']), chooseWith(rand, ['a', 'b', 'c']));
   });
 
@@ -433,7 +439,7 @@ describe('tidal.mjs registerStdlib: chooseBy/choose/cycleChoose/wchooseBy/wchoos
   // Strudel's own weighted-choice implementation isn't exported. Cross-
   // checked against Strudel's exported wchoose (same pairs, same rand
   // signal — necessarily identical since wchoose = wchooseBy rand).
-  it('wchooseBy(rand) matches Strudel\'s own wchoose for the same pairs', () => {
+  it("wchooseBy(rand) matches Strudel's own wchoose for the same pairs", () => {
     const pairs = [
       ['a', 1],
       ['b', 3],
@@ -455,11 +461,8 @@ describe('tidal.mjs registerStdlib: fastspread/euclid variants/jux4/flatpat/encl
   const stdlib = registerStdlib({});
 
   // fastspread f xs p = fastcat $ map (`f` p) xs
-  it('fastspread applies each function in the list, fastcat\'d into one cycle', () => {
-    sameFirst(
-      stdlib.fastspread((x) => (p) => p)([1, 2])(s(m('bd sn'))),
-      fastcat(s(m('bd sn')), s(m('bd sn'))),
-    );
+  it("fastspread applies each function in the list, fastcat'd into one cycle", () => {
+    sameFirst(stdlib.fastspread((x) => (p) => p)([1, 2])(s(m('bd sn'))), fastcat(s(m('bd sn')), s(m('bd sn'))));
   });
 
   // _euclidInv n k a = _euclid (-n) k a — confirmed Strudel's euclid()
@@ -640,7 +643,7 @@ describe('tidal.mjs registerStdlib: envL/envLR/fade family/spreadChoose/soak/sno
   });
 });
 
-describe('tidal.mjs registerStdlib: whenT/whenmod/ifp/juxcut/juxcut\'', () => {
+describe("tidal.mjs registerStdlib: whenT/whenmod/ifp/juxcut/juxcut'", () => {
   const stdlib = registerStdlib({});
 
   // whenT test f p = splitQueries $ p {query = apply}
@@ -696,9 +699,7 @@ describe('tidal.mjs registerStdlib: stackwith/playFor/seqP/index/deconstruct', (
     const haps = result.queryArc(0, 1);
     expect(haps.filter((h) => h.value.s === 'bd').length).toBe(4);
     expect(haps.filter((h) => h.value.s === 'sn').length).toBe(4);
-    expect(new Set(haps.filter((h) => h.value.s === 'bd').map((h) => h.value.n))).toStrictEqual(
-      new Set([0, 1, 2, 3]),
-    );
+    expect(new Set(haps.filter((h) => h.value.s === 'bd').map((h) => h.value.n))).toStrictEqual(new Set([0, 1, 2, 3]));
   });
 
   // playFor s e pat = pattern $ \st ->
@@ -908,7 +909,7 @@ describe('tidal.mjs registerStdlib: squeezeJoinUp/chew', () => {
   });
 });
 
-describe('tidal.mjs registerStdlib: samples/samples\'/permstep', () => {
+describe("tidal.mjs registerStdlib: samples/samples'/permstep", () => {
   const stdlib = registerStdlib({});
 
   // samples p p' = pick <$> p <*> p' where pick name n = name ++ ":" ++ show n
@@ -1087,9 +1088,7 @@ describe('tidal.mjs registerStdlib: mono/smooth', () => {
     const b = pure('b').compress(0.2, 0.4);
     const result = stdlib.mono(stack(a, b));
     expect(
-      result
-        .queryArc(0, 1)
-        .map((h) => ({ v: h.value, b: h.whole.begin.toFraction(), e: h.whole.end.toFraction() })),
+      result.queryArc(0, 1).map((h) => ({ v: h.value, b: h.whole.begin.toFraction(), e: h.whole.end.toFraction() })),
     ).toStrictEqual([{ v: 'a', b: '0', e: '1' }]);
   });
 
@@ -1181,7 +1180,7 @@ describe('tidal.mjs registerStdlib: tabby', () => {
   // overlaps between warp and weft), and the weave alternates in a
   // checkerboard fashion cycle to cycle (matching the every-2-rev masking
   // in the source formula).
-  it('tabby weaves p and p\' with complete, non-overlapping cycle coverage', () => {
+  it("tabby weaves p and p' with complete, non-overlapping cycle coverage", () => {
     const result = stdlib.tabby(4)(s(m('bd*4')))(s(m('sn*4')));
     for (let c = 0; c < 2; c++) {
       const haps = result.queryArc(c, c + 1).sort((a, b) => a.whole.begin - b.whole.begin);
@@ -1333,7 +1332,7 @@ describe('tidal.mjs registerStdlib/registerParams: name-collision safety', () =>
   // results if Strudel's own same-named export were used instead — this
   // isn't a hypothetical risk, using the wrong one is a real functional
   // regression, not just a style difference.
-  it('choose/within/spread/arpWith/when would visibly break if Strudel\'s own export were used instead of ours', () => {
+  it("choose/within/spread/arpWith/when would visibly break if Strudel's own export were used instead of ours", () => {
     const stdlib = registerStdlib({});
 
     // Strudel's own choose is variadic; called with a single array
@@ -1363,7 +1362,11 @@ describe('tidal.mjs registerStdlib/registerParams: name-collision safety', () =>
     // (arpWith f) (pat) curried convention.
     expect(() => core.arpWith((es) => es, s(m('[bd,sn]'))).queryArc(0, 1)).not.toThrow();
     expect(core.arpWith((es) => es, s(m('[bd,sn]'))).queryArc(0, 1)).toStrictEqual([]);
-    expect(stdlib.arpWith((es) => es)(s(m('[bd,sn]'))).queryArc(0, 1).length).toBe(2);
+    expect(
+      stdlib
+        .arpWith((es) => es)(s(m('[bd,sn]')))
+        .queryArc(0, 1).length,
+    ).toBe(2);
 
     // Strudel's own `when` gates on a *patternified boolean value*, not a
     // cycle-number test function — reified Tidal-style, a bare JS test
@@ -1426,23 +1429,19 @@ describe('tidal.mjs registerStdlib: live-scheduler-style query robustness', () =
   // Sequential ticking matches cyclist.mjs's own begin=lastEnd advancement
   // (packages/core/cyclist.mjs) — small, continuously-advancing float
   // windows, not clean cycle boundaries.
-  it(
-    'survives sequential live-scheduler-style ticking with no thrown errors',
-    () => {
-      const targets = makeTargets();
-      for (const [name, pat] of Object.entries(targets)) {
-        let begin = 0;
-        const duration = 1 / 50;
-        const cps = 0.5;
-        for (let tick = 0; tick < 150; tick++) {
-          const end = begin + duration * cps;
-          expect(() => pat.queryArc(begin, end), `${name} at tick ${tick} (begin=${begin})`).not.toThrow();
-          begin = end;
-        }
+  it('survives sequential live-scheduler-style ticking with no thrown errors', () => {
+    const targets = makeTargets();
+    for (const [name, pat] of Object.entries(targets)) {
+      let begin = 0;
+      const duration = 1 / 50;
+      const cps = 0.5;
+      for (let tick = 0; tick < 150; tick++) {
+        const end = begin + duration * cps;
+        expect(() => pat.queryArc(begin, end), `${name} at tick ${tick} (begin=${begin})`).not.toThrow();
+        begin = end;
       }
-    },
-    15000,
-  );
+    }
+  }, 15000);
 
   // Random sampling across a much wider cycle range than sequential
   // ticking reaches in a reasonable test run — catches issues tied to
@@ -1460,10 +1459,10 @@ describe('tidal.mjs registerStdlib: live-scheduler-style query robustness', () =
   });
 });
 
-describe('tidal.mjs registerStdlib: Core gaps (sig/overlay/append family/fromList family/scan/when/every\'/foldEvery/slowSqueeze/compressTo/densityGap)', () => {
+describe("tidal.mjs registerStdlib: Core gaps (sig/overlay/append family/fromList family/scan/when/every'/foldEvery/slowSqueeze/compressTo/densityGap)", () => {
   const stdlib = registerStdlib({});
 
-  it('sig is Strudel\'s own signal()', () => {
+  it("sig is Strudel's own signal()", () => {
     expect(stdlib.sig).toBe(core.signal);
   });
 

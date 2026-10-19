@@ -106,7 +106,10 @@ export function registerStdlib(target) {
   target.within = (se) => (f) => (pat) => {
     const p = reify(pat);
     const test = inSlice(se[0], se[1]);
-    return stack(f(p).filterWhen(test), p.filterWhen((t) => !test(t)));
+    return stack(
+      f(p).filterWhen(test),
+      p.filterWhen((t) => !test(t)),
+    );
   };
 
   // Real Tidal `within'`, "split apply combine": *zoom* into the (s,e)
@@ -122,7 +125,10 @@ export function registerStdlib(target) {
     const [s, e] = se;
     const p = reify(pat);
     const test = inSlice(s, e);
-    return stack(compress(s, e, f(zoom(s, e, p))).filterWhen(test), p.filterWhen((t) => !test(t)));
+    return stack(
+      compress(s, e, f(zoom(s, e, p))).filterWhen(test),
+      p.filterWhen((t) => !test(t)),
+    );
   };
 
   // Strudel already has these, just under different names (its own docs
@@ -412,7 +418,9 @@ export function registerStdlib(target) {
   // flatpat p = <splits each list-valued event into one event per element,
   // all sharing the same whole/part> — Pattern [a] -> Pattern a
   target.flatpat = (pat) =>
-    reify(pat).withHaps((haps) => haps.flatMap((h) => h.value.map((v) => new Hap(h.whole, h.part, v, h.context, h.stateful))));
+    reify(pat).withHaps((haps) =>
+      haps.flatMap((h) => h.value.map((v) => new Hap(h.whole, h.part, v, h.context, h.stateful))),
+    );
 
   // enclosingArc [] = Arc 0 1 ; enclosingArc as = Arc (min starts) (max stops)
   // — a plain list helper, not a pattern transform; arcs are our [s,e] tuples.
@@ -519,7 +527,7 @@ export function registerStdlib(target) {
   // _whenmod a b = whenT (\t -> (t `mod'` a) >= b)
   // Known simplification: a/b taken as plain scalars here, not patternified
   // (real Tidal's whenmod = innerJoin over Pattern Time arguments a and b).
-  target.whenmod = (a) => (b) => (f) => (pat) => target.whenT((t) => (((t % a) + a) % a) >= b)(f)(pat);
+  target.whenmod = (a) => (b) => (f) => (pat) => target.whenT((t) => ((t % a) + a) % a >= b)(f)(pat);
 
   // ifp test f1 f2 p = splitQueries $ p {query = q}
   //   where q a | test (floor $ start $ arc a) = query (f1 p) a | otherwise = query (f2 p) a
@@ -540,7 +548,13 @@ export function registerStdlib(target) {
   target["juxcut'"] = (fs) => (pat) => {
     const p = reify(pat);
     const l = fs.length;
-    return stack(...fs.map((f, i) => reify(f(p)).add({ cut: 1 - i }).pan(i / (l - 1))));
+    return stack(
+      ...fs.map((f, i) =>
+        reify(f(p))
+          .add({ cut: 1 - i })
+          .pan(i / (l - 1)),
+      ),
+    );
   };
 
   // stackwith p ps | null ps = silence | otherwise =
@@ -603,11 +617,7 @@ export function registerStdlib(target) {
     const withPat = target.fastRepeatCycles(i)(rand);
     return reify(tx)
       .slow(i)
-      .fmap((x) =>
-        p
-          .fmap((a) => (_v) => a)
-          .appLeft(withPat.filterValues((v) => v > x)),
-      )
+      .fmap((x) => p.fmap((a) => (_v) => a).appLeft(withPat.filterValues((v) => v > x)))
       .join();
   };
 
@@ -855,10 +865,7 @@ export function registerStdlib(target) {
       return struct(fastcat(...acc.map((b) => pure(b))), p);
     };
     const sequenced = psArray.reduce(
-      (accPat, ps) =>
-        accPat
-          .fmap((arr) => (v) => [...arr, v])
-          .appBoth(reify(ps)),
+      (accPat, ps) => accPat.fmap((arr) => (v) => [...arr, v]).appBoth(reify(ps)),
       pure([]),
     );
     return sequenced.fmap(doDistrib).join();
@@ -1203,8 +1210,7 @@ export function registerStdlib(target) {
   // every' np op f p = do { n <- np; o <- op; _every' n o f p }
   //   _every' n o f p = when ((==o) . (mod n)) f p
   // Known simplification: np/op taken as plain scalars, not patternified.
-  target["every'"] = (np) => (op) => (f) => (pat) =>
-    target.when((c) => (((c % np) + np) % np) === op)(f)(reify(pat));
+  target["every'"] = (np) => (op) => (f) => (pat) => target.when((c) => ((c % np) + np) % np === op)(f)(reify(pat));
 
   // foldEvery ns f p = foldr (`_every` f) p ns
   // Reuses Strudel's own `every` (confirmed compatible — its doc example
@@ -1228,7 +1234,10 @@ export function registerStdlib(target) {
 
   // compressTo (s, e) = compressArcTo (Arc s e) — compressArcTo is
   // Strudel's own focusSpan (already established for substruct'/ur).
-  target.compressTo = ([from, to]) => (pat) => focusSpan(new TimeSpan(from, to), reify(pat));
+  target.compressTo =
+    ([from, to]) =>
+    (pat) =>
+      focusSpan(new TimeSpan(from, to), reify(pat));
 
   // densityGap = fastGap — a direct alias in real Tidal's own source.
   target.densityGap = fastGap;
@@ -1328,16 +1337,82 @@ export function registerStdlib(target) {
 // ValueMap key; a [name, key] pair for the one case where they differ
 // (nrpnv = pI "val" — the function is named nrpnv but sets the "val" key).
 const missingParams = [
-  'array', 'button0', 'button1', 'button10', 'button11', 'button12', 'button13', 'button14',
-  'button15', 'button2', 'button3', 'button4', 'button5', 'button6', 'button7', 'button8',
-  'button9', 'clhatdecay', 'cutoffegint', 'from', 'hatgrain', 'lagogo', 'lclap', 'lclaves',
-  'lclhat', 'lcrash', 'lfocutoffint', 'lfodelay', 'lfoint', 'lfopitchint', 'lfoshape', 'lfosync',
-  'lhitom', 'lkick', 'llotom', 'lophat', 'lsnare', 'metatune', 'modwheel', ['nrpnv', 'val'],
-  'ophatdecay', 'pitch1', 'pitch2', 'pitch3', 'portamento', 'rate', 'sagogo', 'sclap', 'sclaves',
-  'scrash', 'slider0', 'slider1', 'slider10', 'slider11', 'slider12', 'slider13', 'slider14',
-  'slider15', 'slider2', 'slider3', 'slider4', 'slider5', 'slider6', 'slider7', 'slider8',
-  'slider9', 'stutterdepth', 'stuttertime', 'timescale', 'timescalewin', 'to', 'toArg',
-  'tomdecay', 'tremolorate', 'vcfegint', 'vcoegint',
+  'array',
+  'button0',
+  'button1',
+  'button10',
+  'button11',
+  'button12',
+  'button13',
+  'button14',
+  'button15',
+  'button2',
+  'button3',
+  'button4',
+  'button5',
+  'button6',
+  'button7',
+  'button8',
+  'button9',
+  'clhatdecay',
+  'cutoffegint',
+  'from',
+  'hatgrain',
+  'lagogo',
+  'lclap',
+  'lclaves',
+  'lclhat',
+  'lcrash',
+  'lfocutoffint',
+  'lfodelay',
+  'lfoint',
+  'lfopitchint',
+  'lfoshape',
+  'lfosync',
+  'lhitom',
+  'lkick',
+  'llotom',
+  'lophat',
+  'lsnare',
+  'metatune',
+  'modwheel',
+  ['nrpnv', 'val'],
+  'ophatdecay',
+  'pitch1',
+  'pitch2',
+  'pitch3',
+  'portamento',
+  'rate',
+  'sagogo',
+  'sclap',
+  'sclaves',
+  'scrash',
+  'slider0',
+  'slider1',
+  'slider10',
+  'slider11',
+  'slider12',
+  'slider13',
+  'slider14',
+  'slider15',
+  'slider2',
+  'slider3',
+  'slider4',
+  'slider5',
+  'slider6',
+  'slider7',
+  'slider8',
+  'slider9',
+  'stutterdepth',
+  'stuttertime',
+  'timescale',
+  'timescalewin',
+  'to',
+  'toArg',
+  'tomdecay',
+  'tremolorate',
+  'vcfegint',
+  'vcoegint',
 ];
 
 export function registerParams(target) {

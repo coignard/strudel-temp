@@ -16,7 +16,8 @@ beforeAll(async () => {
   await loadParser();
 });
 
-const countTopSplices = (tree) => tree.rootNode.namedChildren[0].namedChildren.filter((n) => n.type === 'top_splice').length;
+const countTopSplices = (tree) =>
+  tree.rootNode.namedChildren[0].namedChildren.filter((n) => n.type === 'top_splice').length;
 
 describe('parser.mjs parse() (no newline mangling)', () => {
   // regression test: parse() used to collapse every single newline into a
