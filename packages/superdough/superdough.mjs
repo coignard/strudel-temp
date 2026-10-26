@@ -497,7 +497,6 @@ export const superdough = async (value, t, hapDuration, cps = 0.5, cycle = 0.5) 
     duckonset,
     duckattack,
     duckdepth,
-    djf,
     release = getDefaultValue('release'),
     dry,
     delay = getDefaultValue('delay'),
@@ -883,6 +882,14 @@ export const superdough = async (value, t, hapDuration, cps = 0.5, cycle = 0.5) 
       filterChain.forEach((f) => chain.connect(f));
       chain.audioNodes.push(lfo);
     }
+
+    // djf
+    if (fx.djf !== undefined) {
+      const djfNode = getWorklet(ac, 'djf-processor', { value: fx.djf });
+      fxNodes['djf'] = [djfNode];
+      chain.connect(djfNode);
+    }
+
     // delay
     if (key !== 'main' && delay > 0 && delaytime > 0 && delayfeedback > 0) {
       const dry = gainNode(1);
@@ -979,11 +986,6 @@ export const superdough = async (value, t, hapDuration, cps = 0.5, cycle = 0.5) 
     const busNode = audioController.getBus(bus);
     const busSend = effectSend(post, busNode, busgain);
     chain.audioNodes.push(busSend);
-  }
-
-  if (djf != null) {
-    const djfNode = orbitBus.getDjf(djf, t);
-    nodes.main['djf'] = [djfNode];
   }
 
   // analyser
