@@ -1,0 +1,58 @@
+name: Deploy Astro to Codeberg Pages
+
+on:
+  push:
+    branches:
+      - patterns # Change this if your default branch is master
+
+jobs:
+  deploy:
+    runs-on: docker
+    container: node:22-bookworm
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+        with:
+          path: website
+
+      - name: Checkout Patterns Branch
+        uses: actions/checkout@v4
+        with:
+          ref: 'pages'
+          path: deploy-dist
+        continue-on-error: true # Prevents failure if the 'pages' branch doesn't exist yet
+
+      - name: Install pnpm
+        uses: https://codeberg.org
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: https://forgejo.org
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          cache-dependency-path: website/pnpm-lock.yaml
+
+      - name: Install & Build Astro
+        run: |
+          cd website
+          pnpm i
+          pnpm run build
+
+      - name: Deploy to Pages Branch
+        run: |
+          # Clean old files in deploy folder and copy the new build
+          rm -rf deploy-dist/*
+          cp -r website/dist/* deploy-dist/
+          
+          cd deploy-dist
+          
+          # Configure Git Bot
+          git config user.name "forgejo-action[bot]"
+          git config user.email "forgejo-action@noreply.codeberg.org"
+          
+          # Commit and Push
+          git add -A
+          git commit --allow-empty -m "Deploy Astro site - Build ${{ forgejo.run_number }}"
+          git push origin pages
