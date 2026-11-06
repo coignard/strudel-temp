@@ -69,9 +69,6 @@ export function repl({
       onToggle?.(started);
       if (!started) {
         reset_state();
-        if (typeof window !== 'undefined') {
-          window.postMessage('strudel-stop', '*');
-        }
       }
     },
     setInterval,

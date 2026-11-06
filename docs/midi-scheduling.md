@@ -31,13 +31,13 @@ Generate the documentation data, then invoke Vitest directly:
 
 ```sh
 npm run jsdoc-json
-./node_modules/.bin/vitest run test/clockbridge.test.mjs test/midi-stop.test.mjs
+./node_modules/.bin/vitest run test/clockbridge.test.mjs
 ./node_modules/.bin/vitest run
 ```
 
 The current root `test` script passes `--version` to Vitest, so `pnpm test` does
 not execute the suite. Some example tests need internet access to fetch sample
-metadata. The focused clock and stop tests do not require a MIDI device.
+metadata. The focused clock tests do not require a MIDI device.
 If remote sample fetches exceed Vitest's default five-second timeout, run the
 full suite with `./node_modules/.bin/vitest run --testTimeout=30000`.
 
@@ -67,21 +67,13 @@ The [Web Audio specification](https://www.w3.org/TR/webaudio/#dom-audiocontext-g
 describes the timestamp relationship and cautions against interpreting the gap
 between `currentTime` and the output position as a reliable latency measurement.
 
-Stopping the REPL also needs to notify the existing MIDI stop listener. The
-listener clears queued messages, sends All Notes Off (because clearing removes
-scheduled note-offs too), and sends Stop. Page exit performs the same cleanup via
-`pagehide`; forced browser termination cannot guarantee delivery of that event.
-
 Validation of this change:
 
-- All 1,103 tests passed, including ten new clock/stop regression checks. The
-  final full run used the longer timeout above after two remote-sample tests
-  timed out at five seconds in an earlier run.
+- All five clock regression checks passed.
 - The production build, formatting, and lint checks for changed code passed.
 - Chrome 156 automation against the production preview recorded maximum
   note-on lead times of 222 ms (audio first) and 184 ms (MIDI first), despite
   output timestamps still lagging the audio clock by about ten seconds.
-- Both browser scenarios confirmed that stopping the REPL clears the MIDI queue.
 
 ## Hardware check
 
@@ -96,9 +88,7 @@ $: s("blip");
    the next scheduled event without a many-second delay.
 2. Stop, start with only the MIDI line, then add the audio line and evaluate.
    MIDI should remain synchronized.
-3. Stop playback. New MIDI notes should stop and sounding notes should release.
-4. Repeat and close the page. Check that queued notes do not continue afterward.
 
-Automated MIDI capture verifies scheduling and cleanup calls, not the sound or
+Automated MIDI capture verifies scheduling timestamps, not the sound or
 behavior of the physical Elektron device. Complete this hardware check before
 considering the device-specific report fully verified.
