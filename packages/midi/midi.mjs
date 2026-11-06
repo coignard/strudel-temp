@@ -71,16 +71,26 @@ export function enableWebMidi(options = {}) {
 }
 
 // send start/stop messages to outputs when repl starts/stops
+function stopMidi() {
+  if (!WebMidi?.enabled) {
+    return;
+  }
+  WebMidi.outputs.forEach((output) => {
+    output.clear();
+    // Clearing also removes pending note-offs, so release notes already sounding.
+    output.sendAllNotesOff();
+    output.sendStop();
+  });
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('message', (e) => {
-    if (!WebMidi?.enabled) {
-      return;
-    }
     if (e.data === 'strudel-stop') {
-      WebMidi.outputs.forEach((output) => output.sendStop());
+      stopMidi();
     }
     // cannot start here, since we have no timing info, see sendStart below
   });
+  window.addEventListener('pagehide', stopMidi);
 }
 
 // registry for midi mappings, converting control names to cc messages

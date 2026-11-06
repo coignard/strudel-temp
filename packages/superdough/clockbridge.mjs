@@ -19,12 +19,23 @@ export class ClockBridge {
   }
   // delta between audio and performance time in ms
   getOffset() {
-    const { contextTime, performanceTime } = this.audioContext.getOutputTimestamp();
+    let { contextTime, performanceTime } = this.audioContext.getOutputTimestamp();
     if (!contextTime || !performanceTime) {
       return;
     }
-    const offset = performanceTime - contextTime * 1000; // clock offset in ms
-    const dt = performanceTime - (this.lastTime ?? performanceTime); // delta time since last hap
+    let offset = performanceTime - contextTime * 1000; // clock offset in ms
+    const now = performance.now();
+    const latency = (this.audioContext.baseLatency ?? 0) + (this.audioContext.outputLatency ?? 0);
+    const estimatedOffset = now - (this.audioContext.currentTime - latency) * 1000;
+    // Chrome can report an output position many seconds behind currentTime after
+    // changing the audio graph. Do not turn that discrepancy into queued MIDI.
+    // Allow a full second of clock uncertainty beyond the reported audio latency;
+    // normal output timestamps remain more precise than this fallback.
+    if (Math.abs(offset - estimatedOffset) > 1000) {
+      offset = estimatedOffset;
+      performanceTime = now;
+    }
+    const dt = Math.max(0, performanceTime - (this.lastTime ?? performanceTime)); // delta time since last hap
     const deprivation = offset - this.p;
     // when the system sleeps, the audio and system clock get jumbled
     // so we dont smooth if the jump is too high, to snap the offset
