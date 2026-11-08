@@ -49,10 +49,12 @@ const sliderTranspilerPlugin = {
         max: node.arguments[2]?.value ?? 1,
         step: node.arguments[3]?.value,
         type: 'slider',
+        id: options.id,
+        index: sliders.length,
       };
       emitWidgets && widgets.push(sliderConfig);
       sliders.push(sliderConfig);
-      return this.replace(sliderWithLocation(node));
+      return this.replace(sliderWithLocation(node, sliderConfig));
     },
   }),
 };
@@ -69,8 +71,12 @@ function isWidgetMethod(node) {
   return node.type === 'CallExpression' && widgetMethods.includes(node.callee.property?.name);
 }
 
-function sliderWithLocation(node) {
-  const id = 'slider_' + node.arguments[0].start; // use loc of first arg for id
+export function getSliderID(sliderConfig) {
+  return `${sliderConfig.id || ''}_slider_${sliderConfig.index}`;
+}
+
+function sliderWithLocation(node, sliderConfig) {
+  const id = getSliderID(sliderConfig);
 
   // add loc as identifier to first argument
   // the sliderWithID function is assumed to be sliderWithID(id, value, min?, max?)

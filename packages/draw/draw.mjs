@@ -36,8 +36,17 @@ function stopAnimationFrame(id) {
     delete animationFrames[id];
   }
 }
-function stopAllAnimations(replID) {
-  Object.keys(animationFrames).forEach((id) => (!replID || id.startsWith(replID)) && stopAnimationFrame(id));
+function stopAllAnimations(replID, stopUnowned) {
+  function shallStop(id) {
+    if (!replID) return true;
+    // not owned by any replID (global animations like pianoroll())
+    if (!id.includes('_widget_')) return stopUnowned;
+    // owned by this replID (widgets)
+    if (id === replID || id.startsWith(`${replID}_`)) return true;
+    // owned by another replID
+    return false;
+  }
+  Object.keys(animationFrames).forEach((id) => (shallStop(id) && stopAnimationFrame(id)));
 }
 
 let memory = {};
@@ -72,10 +81,10 @@ Pattern.prototype.draw = function (fn, options) {
   return this;
 };
 
-export const cleanupDraw = (clearScreen = true, id) => {
+export const cleanupDraw = (clearScreen = true, id, stopUnowned) => {
   const ctx = getDrawContext();
   clearScreen && ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  stopAllAnimations(id);
+  stopAllAnimations(id, stopUnowned);
 };
 
 Pattern.prototype.onPaint = function (painter) {

@@ -148,6 +148,9 @@ export function initEditor({ initialCode = '', onChange, onEvaluate, onStop, roo
 }
 
 export class StrudelMirror {
+  static instanceCount = 0;
+  instanceIdx = StrudelMirror.instanceCount++;
+  soloStopping = false;
   constructor(options) {
     const {
       root,
@@ -169,7 +172,7 @@ export class StrudelMirror {
     this.drawTime = drawTime;
     this.drawContext = drawContext;
     this.onDraw = onDraw || this.draw;
-    this.id = id || s4();
+    this.id = id || `strudel-mirror-${this.instanceIdx}`;
     this.solo = solo;
 
     this.drawer = new Drawer((haps, time, _, painters) => {
@@ -182,7 +185,7 @@ export class StrudelMirror {
     autodraw && this.drawFirstFrame();
     this.repl = repl({
       ...replOptions,
-      id,
+      id: this.id,
       onToggle: (started) => {
         replOptions?.onToggle?.(started);
         if (started) {
@@ -198,11 +201,11 @@ export class StrudelMirror {
         } else {
           this.drawer.stop();
           updateMiniLocations(this.editor, []);
-          cleanupDraw(true, id);
+          cleanupDraw(true, this.id, !this.soloStopping);
         }
       },
       beforeEval: async () => {
-        cleanupDraw(true, id);
+        cleanupDraw(true, this.id, true);
         await this.prebaked;
         await replOptions?.beforeEval?.();
       },
@@ -251,9 +254,11 @@ export class StrudelMirror {
     this.setFontFamily(settings.fontFamily);
 
     // stop this repl when another repl is started
-    this.onStartRepl = (e) => {
+    this.onStartRepl = async (e) => {
       if (this.solo && e.detail !== this.id) {
-        this.stop();
+        this.soloStopping = true;
+        await this.stop();
+        this.soloStopping = false;
       }
     };
     document.addEventListener('start-repl', this.onStartRepl);
@@ -386,13 +391,6 @@ export class StrudelMirror {
 
 export function parseBooleans(value) {
   return { true: true, false: false }[value] ?? value;
-}
-
-// helper function to generate repl ids
-function s4() {
-  return Math.floor((1 + Math.random()) * 0x10000)
-    .toString(16)
-    .substring(1);
 }
 
 /**
