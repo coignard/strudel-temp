@@ -1,20 +1,14 @@
 import { ref, pure } from '@strudel/core';
 import { WidgetType, ViewPlugin, Decoration } from '@codemirror/view';
 import { StateEffect } from '@codemirror/state';
+import { getSliderID } from '@strudel/transpiler';
 
 export let sliderValues = {};
-const getSliderID = (from) => `slider_${from}`;
 
 export class SliderWidget extends WidgetType {
-  constructor(value, min, max, from, to, step, view) {
+  constructor(config, view) {
     super();
-    this.value = value;
-    this.min = min;
-    this.max = max;
-    this.from = from;
-    this.originalFrom = from;
-    this.to = to;
-    this.step = step;
+    this.config = { ...config };
     this.view = view;
   }
 
@@ -28,16 +22,16 @@ export class SliderWidget extends WidgetType {
     wrap.className = 'cm-slider'; // inline-flex items-center
     let slider = wrap.appendChild(document.createElement('input'));
     slider.type = 'range';
-    slider.min = this.min;
-    slider.max = this.max;
-    slider.step = this.step ?? (this.max - this.min) / 1000;
-    slider.originalValue = this.value;
+    slider.min = this.config.min;
+    slider.max = this.config.max;
+    slider.step = this.config.step ?? (this.config.max - this.config.min) / 1000;
+    slider.originalValue = this.config.value;
     // to make sure the code stays in sync, let's save the original value
     // becuase .value automatically clamps values so it'll desync with the code
     slider.value = slider.originalValue;
-    slider.from = this.from;
-    slider.originalFrom = this.originalFrom;
-    slider.to = this.to;
+    slider.from = this.config.from;
+    slider.originalFrom = this.config.from;
+    slider.to = this.config.to;
     slider.style = 'width:64px;margin-right:4px;transform:translateY(4px)';
     this.slider = slider;
     slider.addEventListener('input', (e) => {
@@ -49,7 +43,7 @@ export class SliderWidget extends WidgetType {
       slider.originalValue = insert;
       slider.value = insert;
       this.view.dispatch({ changes: change });
-      const id = getSliderID(slider.originalFrom); // matches id generated in transpiler
+      const id = getSliderID(this.config);
       window.postMessage({ type: 'cm-slider', value: Number(next), id });
     });
     return wrap;
@@ -69,11 +63,11 @@ export const updateSliderWidgets = (view, widgets) => {
 function getSliders(widgetConfigs, view) {
   return widgetConfigs
     .filter((w) => w.type === 'slider')
-    .map(({ from, to, value, min, max, step }) => {
+    .map((config) => {
       return Decoration.widget({
-        widget: new SliderWidget(value, min, max, from, to, step, view),
+        widget: new SliderWidget(config, view),
         side: 0,
-      }).range(from /* , to */);
+      }).range(config.from /* , to */);
     });
 }
 
