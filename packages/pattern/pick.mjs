@@ -18,11 +18,11 @@ const _pick = function (lookup, pat, modulo = true) {
     return silence;
   }
   return pat.fmap((i) => {
-    let key = i;
+    let [key, offset] = Array.isArray(i) ? i : [i, 0];
     if (array) {
       key = modulo ? Math.round(key) % len : clamp(Math.round(key), 0, lookup.length - 1);
     }
-    return lookup[key];
+    return lookup[key].early(offset);
   });
 };
 
