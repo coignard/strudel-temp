@@ -188,7 +188,7 @@ function timedSend(timeMs, fn) {
   }
 }
 
-function mapCC(mapping, value) {
+export function mapCC(mapping, value) {
   return Object.keys(value)
     .filter((key) => !!mapping[getControlName(key)])
     .map((key) => {

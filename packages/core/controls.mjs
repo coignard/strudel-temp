@@ -2952,6 +2952,79 @@ export const { miditouch } = registerControl('miditouch');
 export const { polyTouch } = registerControl('polyTouch');
 
 /**
+ * Select MIDI track number (Only when exporting to .MID file)
+ *
+ * If not specified, the default track is 0.
+ *
+ * @name miditrack
+ * @tags export, midi
+ * @param {number | Pattern}  MIDI track number
+ */
+export const { miditrack } = registerControl('miditrack');
+/**
+ * Sends a MIDI META event number (Only when exporting to .MID file)
+ *
+ * See midimeta for instructions.
+ *
+ * @name midimetaNum
+ * @tags export, midi
+ * @param {number | Pattern}  MIDI META number (0-127)
+ */
+export const { midimetaNum } = registerControl('midimetaNum');
+/**
+ * Sends MIDI META event value (Only when exporting to .MID file)
+ *
+ * See midimeta for instructions.
+ *
+ * @name midimetaVal
+ * @tags export, midi
+ * @param {number | String | Array | Pattern}  MIDI META value
+ */
+export const { midimetaVal } = registerControl('midimetaVal');
+/**
+ * Sends a MIDI META event (Only when exporting to .MID file)
+ *
+ * Useful for inserting metadata to the .MID file track, for example
+ * Time and Key signatures, or karaoke lyrics.
+ *
+ * Currently supported event numbers and corresponding values:
+ *  - 0x00: Sequence Number (integer)
+ *  - 0x01: Text (string)
+ *  - 0x02: Copyright Notice (string)
+ *  - 0x03: Sequence / Track Name (string)
+ *  - 0x04: Instrument Name (string)
+ *  - 0x05: Lyric (string)
+ *  - 0x06: Marker (string)
+ *  - 0x07: Cue Point (string)
+ *  - 0x08: Program Name (string)
+ *  - 0x09: Device Name (string)
+ *  - 0x20: Midi Channel Prefix (integer)
+ *  - 0x21: Midi Port (integer)
+ *  - 0x58: Time Signature (array of 4 integers)
+ *  - 0x59: Key Signature (array of 2 integers)
+ *  - 0x7F: Sequencer-Specific (array of bytes like sysex)
+ *
+ *  For further details:
+ *  https://midi.community/docs/smf/#meta-events
+ *
+ * @name midimeta
+ * @tags export, midi
+ * @param {number | Pattern}  MIDI META number (0-127)
+ * @param {number | String | Array | Pattern}  MIDI META value
+ * @example
+ * $: "4:2:24:8".midimetaVal().midimetaNum(0x58).filterWhen((t) => t < 1)
+ * @example
+ * $: note("c a f e").midimeta([0x05,"do la fa mi"])
+ */
+export const midimeta = register('midimeta', (args, pat) => {
+  if (!Array.isArray(args)) {
+    throw new Error('midimeta expects an array of [midimetaNum, midimetaVal]');
+  }
+  const [_midimetanum, _midimetaval] = args;
+  return pat.midimetaNum(_midimetanum).midimetaVal(_midimetaval);
+});
+
+/**
  * The host to send open sound control messages to. Requires running the OSC bridge.
  * @name oschost
  * @tags external_io

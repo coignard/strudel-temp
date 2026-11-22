@@ -272,7 +272,7 @@ function PanelContent({ context, tab }) {
     case tabNames.reference:
       return <Reference />;
     case tabNames.export:
-      return <ExportTab handleExport={context.handleExport} />;
+      return <ExportTab context={context} />;
     case tabNames.settings:
       return <SettingsTab started={context.started} />;
     case tabNames.files:

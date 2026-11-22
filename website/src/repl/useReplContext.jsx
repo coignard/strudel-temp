@@ -17,6 +17,7 @@ import {
   resetDefaults,
   initAudio,
 } from '@strudel/webaudio';
+import { renderPatternMidi } from '@strudel/midi/exporter.mjs';
 import { setVersionDefaultsFrom } from './util.mjs';
 import { StrudelMirror, defaultSettings } from '@strudel/codemirror';
 import { clearHydra } from '@strudel/hydra';
@@ -217,7 +218,14 @@ export function useReplContext() {
     editorRef.current.evaluate();
   };
 
-  const handleExport = async (begin, end, sampleRate, maxPolyphony, multiChannelOrbits, downloadName = undefined) => {
+  const handleAudioExport = async (
+    begin,
+    end,
+    sampleRate,
+    maxPolyphony,
+    multiChannelOrbits,
+    downloadName = undefined,
+  ) => {
     await editorRef.current.evaluate(false);
     editorRef.current.repl.scheduler.stop();
     await renderPatternAudio(
@@ -240,6 +248,21 @@ export function useReplContext() {
       editorRef.current.repl.scheduler.stop();
     });
   };
+
+  const handleMidiExport = async (begin, end, ticksPerBeat, beatsPerCycle, downloadName = undefined) => {
+    await editorRef.current.evaluate(false);
+    editorRef.current.repl.scheduler.stop();
+    await renderPatternMidi(
+      editorRef.current.repl.state.pattern,
+      editorRef.current.repl.scheduler.cps,
+      begin,
+      end,
+      ticksPerBeat,
+      beatsPerCycle,
+      downloadName,
+    );
+  };
+
   const handleShuffle = async () => {
     const patternData = await getRandomTune();
     const code = patternData.code;
@@ -268,7 +291,8 @@ export function useReplContext() {
     handleShuffle,
     handleShare,
     handleEvaluate,
-    handleExport,
+    handleAudioExport,
+    handleMidiExport,
     init,
     error,
     editorRef,

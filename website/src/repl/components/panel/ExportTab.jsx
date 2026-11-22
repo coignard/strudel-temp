@@ -1,6 +1,7 @@
 import cx from '@src/cx.mjs';
 import { useState } from 'react';
 import { Textbox } from '@src/repl/components/panel/SettingsTab';
+import { ButtonGroup } from './Forms.jsx';
 import { getAudioContext } from '@strudel/webaudio';
 
 function Checkbox({ label, value, onChange, disabled = false }) {
@@ -22,7 +23,7 @@ function FormItem({ label, children, disabled }) {
 }
 
 export default function ExportTab(Props) {
-  const { handleExport } = Props;
+  const { context } = Props;
 
   const [downloadName, setDownloadName] = useState('');
   const [startCycle, setStartCycle] = useState(0);
@@ -30,6 +31,9 @@ export default function ExportTab(Props) {
   const [sampleRate, setSampleRate] = useState(48000);
   const [multiChannelOrbits, setMultiChannelOrbits] = useState(true);
   const [maxPolyphony, setMaxPolyphony] = useState(1024);
+  const [outputFormat, setOutputFormat] = useState('wav');
+  const [ticksPerBeat, setTicksPerBeat] = useState(96);
+  const [beatsPerCycle, setBeatsPerCycle] = useState(4);
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState(0);
   const [length, setLength] = useState(1);
@@ -103,7 +107,19 @@ export default function ExportTab(Props) {
           </FormItem>
         </div>
         <div className="flex flex-row gap-4">
-          <FormItem label="Sample rate" disabled={exporting}>
+          <FormItem label="Output Format" disabled={exporting}>
+            <ButtonGroup
+              onBlur={(e) => setOutputFormat(e.target.value)}
+              onChange={(v) => setOutputFormat(v)}
+              items={{ wav: '.WAV', mid: '.MID' }}
+              disabled={exporting}
+              className={cx(exporting && 'opacity-50 border-opacity-50')}
+              value={outputFormat ?? 'wav'}
+            ></ButtonGroup>
+          </FormItem>
+        </div>
+        <div className="flex flex-row gap-4">
+          <FormItem label="Sample rate" disabled={exporting || outputFormat != 'wav'}>
             <Textbox
               min={1}
               max={Infinity}
@@ -118,12 +134,12 @@ export default function ExportTab(Props) {
               }}
               type="number"
               placeholder=""
-              disabled={exporting}
-              className={cx(exporting && 'opacity-50 border-opacity-50')}
+              disabled={exporting || outputFormat != 'wav'}
+              className={cx((exporting || outputFormat != 'wav') && 'opacity-50 border-opacity-50')}
               value={sampleRate ?? ''}
             />
           </FormItem>
-          <FormItem label="Maximum polyphony" disabled={exporting}>
+          <FormItem label="Maximum polyphony" disabled={exporting || outputFormat != 'wav'}>
             <Textbox
               min={1}
               max={Infinity}
@@ -138,8 +154,8 @@ export default function ExportTab(Props) {
               }}
               type="number"
               placeholder=""
-              disabled={exporting}
-              className={cx(exporting && 'opacity-50 border-opacity-50')}
+              disabled={exporting || outputFormat != 'wav'}
+              className={cx((exporting || outputFormat != 'wav') && 'opacity-50 border-opacity-50')}
               value={maxPolyphony ?? ''}
             />
           </FormItem>
@@ -151,9 +167,51 @@ export default function ExportTab(Props) {
               const val = cbEvent.target.checked;
               setMultiChannelOrbits(val);
             }}
-            disabled={exporting}
+            disabled={exporting || outputFormat != 'wav'}
             value={multiChannelOrbits}
           />
+        </div>
+        <div className="flex flex-row gap-4">
+          <FormItem label="Ticks per Beat" disabled={exporting || outputFormat != 'mid'}>
+            <Textbox
+              min={1}
+              max={Infinity}
+              onBlur={(e) => {
+                let v = parseInt(e.target.value);
+                v = isNaN(v) ? 1 : Math.max(1, v);
+                setTicksPerBeat(v);
+              }}
+              onChange={(v) => {
+                v = parseInt(v);
+                setTicksPerBeat(v);
+              }}
+              type="number"
+              placeholder=""
+              disabled={exporting || outputFormat != 'mid'}
+              className={cx((exporting || outputFormat != 'mid') && 'opacity-50 border-opacity-50')}
+              value={ticksPerBeat ?? ''}
+            />
+          </FormItem>
+          <FormItem label="Beats per Cycle" disabled={exporting || outputFormat != 'mid'}>
+            <Textbox
+              min={1}
+              max={Infinity}
+              onBlur={(e) => {
+                let v = parseInt(e.target.value);
+                v = isNaN(v) ? 1 : Math.max(1, v);
+                setBeatsPerCycle(v);
+              }}
+              onChange={(v) => {
+                v = parseInt(v);
+                setBeatsPerCycle(v);
+              }}
+              type="number"
+              placeholder=""
+              disabled={exporting || outputFormat != 'mid'}
+              className={cx((exporting || outputFormat != 'mid') && 'opacity-50 border-opacity-50')}
+              value={beatsPerCycle ?? ''}
+            />
+          </FormItem>
         </div>
         <button
           className={cx('bg-background p-2 w-full rounded-md hover:opacity-75 relative', exporting && 'opacity-50')}
@@ -163,7 +221,18 @@ export default function ExportTab(Props) {
             setTimeout(refreshProgress, 2000);
             const modal = document.getElementById('exportProgressModal');
             modal.showModal();
-            await handleExport(startCycle, endCycle, sampleRate, maxPolyphony, multiChannelOrbits, downloadName)
+            await (
+              outputFormat == 'mid'
+                ? context.handleMidiExport(startCycle, endCycle, ticksPerBeat, beatsPerCycle, downloadName)
+                : context.handleAudioExport(
+                    startCycle,
+                    endCycle,
+                    sampleRate,
+                    maxPolyphony,
+                    multiChannelOrbits,
+                    downloadName,
+                  )
+            )
               .then(() => {
                 const modal = document.getElementById('exportProgressModal');
                 modal.close();
@@ -181,7 +250,9 @@ export default function ExportTab(Props) {
               width: `${(exporting ? 1 : 0) + (progress / length) * 99}%`,
             }}
           />
-          <span className="text-foreground">{exporting ? 'Exporting...' : 'Export to WAV'}</span>
+          <span className="text-foreground">
+            {exporting ? 'Exporting...' : 'Export to ' + outputFormat.toUpperCase()}
+          </span>
         </button>
       </div>
       <dialog
