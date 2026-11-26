@@ -10,11 +10,11 @@ https://rohandrape.net/?t=hmt
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details. You should have received a copy of the GNU Affero General Public License along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import { timeCat, register, silence, stack, pure, _morph } from './pattern.mjs';
+import { timeCat, register, silence, stack, pure, _morph, Pattern, struct, fast, slow, late } from './pattern.mjs';
 import { rotate, flatten, splitAt, zipWith } from './util.mjs';
 import Fraction, { lcm } from './fraction.mjs';
 
-const left = function (n, x) {
+const left = function <T>(n: number[], x: T[][][]): [number[], T[][][]] {
   const [ons, offs] = n;
   const [xs, ys] = x;
   const [_xs, __xs] = splitAt(offs, xs);
@@ -24,23 +24,23 @@ const left = function (n, x) {
   ];
 };
 
-const right = function (n, x) {
+const right = function <T>(n: number[], x: T[][][]): [number[], T[][][]] {
   const [ons, offs] = n;
   const [xs, ys] = x;
   const [_ys, __ys] = splitAt(ons, ys);
-  const result = [
+  const result: [number[], T[][][]] = [
     [ons, offs - ons],
-    [zipWith((a, b) => a.concat(b), xs, _ys), __ys],
+    [zipWith((a: T[], b: T[]) => a.concat(b), xs, _ys), __ys],
   ];
   return result;
 };
 
-const _bjorklund = function (n, x) {
+const _bjorklund = function (n: number[], x: number[][][]): [number[], number[][][]] {
   const [ons, offs] = n;
   return Math.min(ons, offs) <= 1 ? [n, x] : _bjorklund(...(ons > offs ? left(n, x) : right(n, x)));
 };
 
-export const bjorklund = function (ons, steps) {
+export const bjorklund = function (ons: number, steps: number) {
   const inverted = ons < 0;
   const absOns = Math.abs(ons);
   const offs = steps - absOns;
@@ -134,7 +134,7 @@ export const bjorklund = function (ons, steps) {
  * note("c3").euclidRot(13,24,5)
  */
 
-const _euclidRot = function (pulses, steps, rotation) {
+const _euclidRot = function (pulses: number, steps: number, rotation: number) {
   const b = bjorklund(pulses, steps);
   if (rotation) {
     return rotate(b, -rotation);
@@ -142,7 +142,7 @@ const _euclidRot = function (pulses, steps, rotation) {
   return b;
 };
 
-const _euclidLegato = function (pulses, steps, rotation, pat) {
+const _euclidLegato = function (pulses: number, steps: number, rotation: number, pat: Pattern) {
   var bin_pat = _euclidRot(pulses, steps, 0);
   // Because the `gapless` algorithm logic assumes the first entry in bin_pat is a 1,
   // we rotate the pattern so the first onset is at the start.
@@ -154,29 +154,45 @@ const _euclidLegato = function (pulses, steps, rotation, pat) {
     .split('1')
     .slice(1)
     .map((s) => [s.length + 1, true]);
-  return pat.struct(timeCat(...gapless).late(Fraction(rotation + firstOnset).div(steps)));
+  return struct(late(Fraction(rotation + firstOnset).div(steps), timeCat(...gapless)), pat);
 };
 
-const _euclid = function (pulses, steps, rotation, pat) {
+const _euclid = function (pulses: number, steps: number, rotation: number, pat: Pattern): Pattern {
   if (steps === 0 || pulses === 0) {
     return silence;
   }
   const cycles = Math.ceil(Math.abs(pulses) / Math.abs(steps));
   const totalSteps = cycles * steps;
   if (totalSteps < 0) {
-    return _euclidLegato(pulses, -totalSteps, rotation, pat.fast(cycles)).slow(cycles);
+    return _euclidLegato(pulses, -totalSteps, rotation, fast(cycles, pat)).slow(cycles);
   }
-  return pat
-    .fast(cycles)
+  return fast(cycles, pat)
     .struct(_euclidRot(pulses, totalSteps, rotation))
     .slow(cycles);
 };
 
-export const euclid = register('euclid', function (pulses, steps, pat) {
+/**
+ * @name euclid
+ * @param {number} pulses
+ * @param {number} steps
+ * @param {Pattern} pat
+ * @return {Pattern}
+ * @memberof Pattern.prototype
+ * @tags temporal
+ */
+export const { euclid } = register(['euclid'], function (pulses: number, steps: number, pat: Pattern) {
   return _euclid(pulses, steps, 0, pat);
 });
 
-export const bjork = register('bjork', function (euc, pat) {
+/**
+ * @name bjork
+ * @param {number | number[]} euc
+ * @param {Pattern} pat
+ * @return {Pattern}
+ * @memberof Pattern.prototype
+ * @tags temporal
+ */
+export const { bjork } = register(['bjork'], function (euc: number | number[], pat: Pattern) {
   if (!Array.isArray(euc)) {
     euc = [euc];
   }
@@ -184,7 +200,17 @@ export const bjork = register('bjork', function (euc, pat) {
   return _euclid(pulses, steps, rot, pat);
 });
 
-export const { euclidrot, euclidRot } = register(['euclidrot', 'euclidRot'], function (pulses, steps, rotation, pat) {
+/**
+ * @name euclidrot
+ * @param {number} pulses
+ * @param {number} steps
+ * @param {number} rotation
+ * @param {Pattern} pat
+ * @return {Pattern}
+ * @memberof Pattern.prototype
+ * @tags temporal
+ */
+export const { euclidrot, euclidRot } = register(['euclidrot', 'euclidRot'], function (pulses: number, steps: number, rotation: number, pat: Pattern) {
   return _euclid(pulses, steps, rotation, pat);
 });
 
@@ -198,13 +224,12 @@ export const { euclidrot, euclidRot } = register(['euclidrot', 'euclidRot'], fun
  * @tags temporal
  * @param {number} pulses the number of onsets/beats
  * @param {number} steps the number of steps to fill
- * @param rotation offset in steps
  * @param pat
  * @example
  * note("c3").euclidLegato(3,8)
  */
 
-export const euclidLegato = register(['euclidLegato'], function (pulses, steps, pat) {
+export const { euclidLegato } = register(['euclidLegato'], function (pulses: number, steps: number, pat: Pattern) {
   return _euclid(pulses, -steps, 0, pat);
 });
 
@@ -223,7 +248,7 @@ export const euclidLegato = register(['euclidLegato'], function (pulses, steps, 
  * @example
  * note("c3").euclidLegatoRot(3,5,2)
  */
-export const euclidLegatoRot = register(['euclidLegatoRot'], function (pulses, steps, rotation, pat) {
+export const { euclidLegatoRot } = register(['euclidLegatoRot'], function (pulses: number, steps: number, rotation: number, pat: Pattern) {
   return _euclid(pulses, -steps, rotation, pat);
 });
 
@@ -246,7 +271,7 @@ export const euclidLegatoRot = register(['euclidLegatoRot'], function (pulses, s
  * sound("hh").euclidish(7,12,sine.slow(8))
  * .pan(sine.slow(8))
  */
-export const { euclidish, eish } = register(['euclidish', 'eish'], function (pulses, steps, perc, pat) {
+export const { euclidish, eish } = register(['euclidish', 'eish'], function (pulses: number, steps: number, perc: number, pat: Pattern) {
   const morphed = _morph(bjorklund(pulses, steps), new Array(pulses).fill(1), perc);
-  return pat.struct(morphed).setSteps(steps);
+  return struct(morphed, pat).setSteps(steps);
 });

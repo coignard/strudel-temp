@@ -2042,13 +2042,14 @@ export const func = curry((a, b) => reify(b).func(a));
  * Registers a new pattern method. The method is added to the Pattern class + the standalone function is returned from register.
  *
  * @tags functional
- * @param {string | string[]} name name of the function, or an array of names to be used as synonyms
- * @param {Function} func function with 1 or more params, where last is the current pattern
+ * @template T
+ * @param {string[]} name name of the function, or an array of names to be used as synonyms
+ * @param {T} func function with 1 or more params, where last is the current pattern
  * @param {boolean} [patternify=false] defaults to true; if set to false, you will have more control over the arguments to `func` as they will be
  *   in their raw form and it will be up to you to patternify them and/or query them for values
  * @param {boolean} [preserveSteps=false]
  * @param {function(Pattern):Pattern} [join=(x) => x.innerJoin()]
- * @returns {object}
+ * @returns { Record<string,T>}
  * @example
  * const vlpf = register('vlpf', (freq, pat) => {
  *   return pat.fmap((v) => ({...v, cutoff: freq * (v.velocity ?? 1) }));
@@ -2344,9 +2345,9 @@ export const { fastGap, fastgap } = register(['fastGap', 'fastgap'], function (f
     const newWhole = !hap.whole
       ? undefined
       : new TimeSpan(
-          newPart.begin.sub(begin.sub(hap.whole.begin).div(factor)),
-          newPart.end.add(hap.whole.end.sub(end).div(factor)),
-        );
+        newPart.begin.sub(begin.sub(hap.whole.begin).div(factor)),
+        newPart.end.add(hap.whole.end.sub(end).div(factor)),
+      );
     return new Hap(newWhole, newPart, hap.value, hap.context);
   };
   return pat.withQuerySpanMaybe(qf).withHap(ef).splitQueries();
@@ -2396,8 +2397,8 @@ export const ply = register('ply', function (factor, pat) {
  * @example
  * s("bd hh sd hh").fast(2) // s("[bd hh sd hh]*2")
  */
-export const fast = register(
-  'fast',
+export const { fast } = register(
+  ['fast'],
   function (factor, pat) {
     if (factor === 0) {
       return silence;
@@ -2562,8 +2563,8 @@ export const early = register(
  * @example
  * "bd ~".stack("hh ~".late(.1)).s()
  */
-export const late = register(
-  'late',
+export const { late } = register(
+  ['late'],
   function (offset, pat) {
     offset = Fraction(offset);
     return pat._early(Fraction(0).sub(offset));

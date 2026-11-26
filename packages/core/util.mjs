@@ -146,7 +146,7 @@ export const getFrequency = (hap) => {
     typeof hap == 'object'
       ? hap
       : // default: interpret value as midi note.
-        { value: hap, context: { type: 'note' } };
+      { value: hap, context: { type: 'note' } };
   // if value is number => interpret as midi number as long as its not marked as frequency
   if (typeof value === 'object') {
     if (value.freq) {
@@ -166,7 +166,13 @@ export const getFrequency = (hap) => {
 
 export const getFreq = (hap) => getFrequency(hap);
 
-// rotate array by n steps (to the left)
+/**
+ * rotate array by n steps (to the left)
+ * @template T
+ * @param {T[]} arr
+ * @param {number} n
+ * @return {T[]}
+ */
 export const rotate = (arr, n) => arr.slice(n).concat(arr.slice(0, n));
 
 export const pipe = (...funcs) => {
@@ -255,11 +261,24 @@ export function parseFractional(numOrString) {
 
 export const fractionalArgs = (fn) => mapArgs(fn, parseFractional);
 
+/**
+ * @template T
+ * @param {number} index 
+ * @param {T[]} value 
+ * @returns [T[],T[]]
+ */
 export const splitAt = function (index, value) {
   return [value.slice(0, index), value.slice(index)];
 };
 
-// Uses the function f to combine the arrays xs, ys element-wise
+/**
+ * Uses the function f to combine the arrays xs, ys element-wise
+ * @template X,Y,O
+ * @param {function(X,Y):O} f
+ * @param {X[]} xs
+ * @param {Y[]} ys
+ * @return O[]
+ */
 export const zipWith = (f, xs, ys) => xs.map((n, i) => f(n, ys[i]));
 
 export const pairs = function (xs) {
