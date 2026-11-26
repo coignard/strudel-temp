@@ -1,4 +1,4 @@
-import { bjorklund } from '../euclid.mjs';
+import { bjorklund } from '../euclid.mts';
 import { describe, expect, it } from 'vitest';
 import { fastcat } from '../pattern.mjs';
 

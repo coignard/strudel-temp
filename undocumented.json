@@ -376,7 +376,7 @@
     "ds",
     "ar"
   ],
-  "/packages/core/euclid.mjs": [
+  "/packages/core/euclid.mts": [
     "bjork",
     "euclidrot"
   ],

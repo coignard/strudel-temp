@@ -5,7 +5,7 @@ This program is free software: you can redistribute it and/or modify it under th
 */
 
 import * as controls from './controls.mjs'; // legacy
-export * from './euclid.mjs';
+export * from './euclid.mts';
 import Fraction from './fraction.mjs';
 import createClock from './zyklus.mjs';
 import { logger } from './logger.mjs';
