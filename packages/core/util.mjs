@@ -146,7 +146,7 @@ export const getFrequency = (hap) => {
     typeof hap == 'object'
       ? hap
       : // default: interpret value as midi note.
-        { value: hap, context: { type: 'note' } };
+      { value: hap, context: { type: 'note' } };
   // if value is number => interpret as midi number as long as its not marked as frequency
   if (typeof value === 'object') {
     if (value.freq) {
@@ -265,7 +265,7 @@ export const fractionalArgs = (fn) => mapArgs(fn, parseFractional);
  * @template T
  * @param {number} index
  * @param {T[]} value
- * @returns [T[],T[]]
+ * @returns {[T[],T[]]}
  */
 export const splitAt = function (index, value) {
   return [value.slice(0, index), value.slice(index)];
@@ -277,7 +277,7 @@ export const splitAt = function (index, value) {
  * @param {function(X,Y):O} f
  * @param {X[]} xs
  * @param {Y[]} ys
- * @returns O[]
+ * @returns {O[]}
  */
 export const zipWith = (f, xs, ys) => xs.map((n, i) => f(n, ys[i]));
 

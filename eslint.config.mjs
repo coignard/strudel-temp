@@ -118,6 +118,9 @@ export default [
         },
       ],
       'jsdoc/require-description': 'error',
+      'jsdoc/check-types': 'error',
+      'jsdoc/require-param-type': 'error',
+      'jsdoc/require-returns-type': 'error',
       'jsdoc/no-defaults': 0, //removes defaults with not alternative
       'jsdoc/require-jsdoc': 0,
       'jsdoc/tag-lines': 0,
@@ -137,6 +140,18 @@ export default [
   })),
   jsdoc({
     files: ['packages/**/*.mts', 'packages/**/*.ts'],
-    'jsdoc/require-jsdoc': ['error', { publicOnly: 'true' }],
+    rules: {
+      'jsdoc/require-jsdoc': ['error', {
+        publicOnly: true,
+        require: {
+          ArrowFunctionExpression: true,
+          ClassDeclaration: true,
+          ClassExpression: true,
+          FunctionDeclaration: true,
+          FunctionExpression: true,
+          MethodDefinition: true,
+        }
+      }]
+    },
   }),
 ];

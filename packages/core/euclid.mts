@@ -40,6 +40,12 @@ const _bjorklund = function (n: number[], x: number[][][]): [number[], number[][
   return Math.min(ons, offs) <= 1 ? [n, x] : _bjorklund(...(ons > offs ? left(n, x) : right(n, x)));
 };
 
+/**
+ * creates a Bjorklund rhythm pattern
+ * @param {number} ons 
+ * @param {number} steps 
+ * @returns {number[]} of 1 and 0s
+ */
 export const bjorklund = function (ons: number, steps: number) {
   const inverted = ons < 0;
   const absOns = Math.abs(ons);
@@ -51,43 +57,6 @@ export const bjorklund = function (ons: number, steps: number) {
   return inverted ? pattern.map((x) => 1 - x) : pattern;
 };
 
-/**
- * Changes the structure of the pattern to form an Euclidean rhythm.
- * Euclidean rhythms are rhythms obtained using the greatest common
- * divisor of two numbers.  They were described in 2004 by Godfried
- * Toussaint, a Canadian computer scientist.  Euclidean rhythms are
- * really useful for computer/algorithmic music because they can
- * describe a large number of rhythms with a couple of numbers.
- *
- * A negative number of pulses inverts the pattern
- * so pulses happen in the gaps of the normal euclidean rhythm.
- *
- * A negative number of steps changes it into `euclidLegato`.
- *
- * @memberof Pattern.prototype
- * @name euclid
- * @tags temporal
- * @param {number} pulses the number of onsets/beats
- * @param {number} steps the number of steps to fill
- * @returns {Pattern}
- * @example
- * // The Cuban tresillo pattern.
- * note("c3").euclid(3,8)
- */
-
-/**
- * Like `euclid`, but has an additional parameter for 'rotating' the resulting sequence.
- * @memberof Pattern.prototype
- * @name euclidRot
- * @tags temporal
- * @param {number} pulses the number of onsets/beats
- * @param {number} steps the number of steps to fill
- * @param {number} rotation offset in steps
- * @returns {Pattern}
- * @example
- * // A Samba rhythm necklace from Brazil
- * note("c3").euclidRot(3,16,14)
- */
 
 /**
  * @example // A thirteenth-century Persian rhythm called Khafif-e-ramal.
@@ -172,13 +141,27 @@ const _euclid = function (pulses: number, steps: number, rotation: number, pat: 
 };
 
 /**
- * @name euclid
- * @param {number} pulses
- * @param {number} steps
- * @param {Pattern} pat
- * @returns {Pattern}
+ * Changes the structure of the pattern to form an Euclidean rhythm.
+ * Euclidean rhythms are rhythms obtained using the greatest common
+ * divisor of two numbers.  They were described in 2004 by Godfried
+ * Toussaint, a Canadian computer scientist.  Euclidean rhythms are
+ * really useful for computer/algorithmic music because they can
+ * describe a large number of rhythms with a couple of numbers.
+ *
+ * A negative number of pulses inverts the pattern
+ * so pulses happen in the gaps of the normal euclidean rhythm.
+ *
+ * A negative number of steps changes it into `euclidLegato`.
+ *
  * @memberof Pattern.prototype
+ * @name euclid
  * @tags temporal
+ * @param {number} pulses the number of onsets/beats
+ * @param {number} steps the number of steps to fill
+ * @returns {Pattern}
+ * @example
+ * // The Cuban tresillo pattern.
+ * note("c3").euclid(3,8)
  */
 export const { euclid } = register(['euclid'], function (pulses: number, steps: number, pat: Pattern) {
   return _euclid(pulses, steps, 0, pat);
@@ -201,14 +184,17 @@ export const { bjork } = register(['bjork'], function (euc: number | number[], p
 });
 
 /**
- * @name euclidrot
- * @param {number} pulses
- * @param {number} steps
- * @param {number} rotation
- * @param {Pattern} pat
- * @returns {Pattern}
+ * Like `euclid`, but has an additional parameter for 'rotating' the resulting sequence.
  * @memberof Pattern.prototype
+ * @name euclidRot
  * @tags temporal
+ * @param {number} pulses the number of onsets/beats
+ * @param {number} steps the number of steps to fill
+ * @param {number} rotation offset in steps
+ * @returns {Pattern}
+ * @example
+ * // A Samba rhythm necklace from Brazil
+ * note("c3").euclidRot(3,16,14)
  */
 export const { euclidrot, euclidRot } = register(
   ['euclidrot', 'euclidRot'],
