@@ -210,9 +210,12 @@ export const { bjork } = register(['bjork'], function (euc: number | number[], p
  * @memberof Pattern.prototype
  * @tags temporal
  */
-export const { euclidrot, euclidRot } = register(['euclidrot', 'euclidRot'], function (pulses: number, steps: number, rotation: number, pat: Pattern) {
-  return _euclid(pulses, steps, rotation, pat);
-});
+export const { euclidrot, euclidRot } = register(
+  ['euclidrot', 'euclidRot'],
+  function (pulses: number, steps: number, rotation: number, pat: Pattern) {
+    return _euclid(pulses, steps, rotation, pat);
+  },
+);
 
 /**
  * Similar to `euclid`, but each pulse is held until the next pulse,
@@ -248,9 +251,12 @@ export const { euclidLegato } = register(['euclidLegato'], function (pulses: num
  * @example
  * note("c3").euclidLegatoRot(3,5,2)
  */
-export const { euclidLegatoRot } = register(['euclidLegatoRot'], function (pulses: number, steps: number, rotation: number, pat: Pattern) {
-  return _euclid(pulses, -steps, rotation, pat);
-});
+export const { euclidLegatoRot } = register(
+  ['euclidLegatoRot'],
+  function (pulses: number, steps: number, rotation: number, pat: Pattern) {
+    return _euclid(pulses, -steps, rotation, pat);
+  },
+);
 
 /**
  * A 'euclid' variant with an additional parameter that morphs the resulting
@@ -271,7 +277,10 @@ export const { euclidLegatoRot } = register(['euclidLegatoRot'], function (pulse
  * sound("hh").euclidish(7,12,sine.slow(8))
  * .pan(sine.slow(8))
  */
-export const { euclidish, eish } = register(['euclidish', 'eish'], function (pulses: number, steps: number, perc: number, pat: Pattern) {
-  const morphed = _morph(bjorklund(pulses, steps), new Array(pulses).fill(1), perc);
-  return struct(morphed, pat).setSteps(steps);
-});
+export const { euclidish, eish } = register(
+  ['euclidish', 'eish'],
+  function (pulses: number, steps: number, perc: number, pat: Pattern) {
+    const morphed = _morph(bjorklund(pulses, steps), new Array(pulses).fill(1), perc);
+    return struct(morphed, pat).setSteps(steps);
+  },
+);

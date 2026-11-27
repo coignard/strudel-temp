@@ -112,9 +112,9 @@ const uiHelpersMocked = {
 };
 
 const canvasCtx = {
-  clearRect: () => { },
-  fillText: () => { },
-  fillRect: () => { },
+  clearRect: () => {},
+  fillText: () => {},
+  fillRect: () => {},
   canvas: {
     width: 100,
     height: 100,
@@ -125,11 +125,11 @@ const audioCtx = {
 };
 const getDrawContext = () => canvasCtx;
 const getAudioContext = () => audioCtx;
-const loadSoundfont = () => { };
-const loadCsound = () => { };
-const loadCSound = () => { };
-const loadcsound = () => { };
-const getDuration = () => { };
+const loadSoundfont = () => {};
+const loadCsound = () => {};
+const loadCSound = () => {};
+const loadcsound = () => {};
+const getDuration = () => {};
 
 const midin = () => {
   return (ccNum) => strudel.ref(() => 0); // returns ref with default value 0
@@ -139,7 +139,7 @@ const midikeys = async () => {
   return () => strudel.silence;
 };
 
-const sysex = ([id, data]) => { };
+const sysex = ([id, data]) => {};
 
 // TODO: refactor to evalScope
 evalScope(

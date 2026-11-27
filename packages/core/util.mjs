@@ -146,7 +146,7 @@ export const getFrequency = (hap) => {
     typeof hap == 'object'
       ? hap
       : // default: interpret value as midi note.
-      { value: hap, context: { type: 'note' } };
+        { value: hap, context: { type: 'note' } };
   // if value is number => interpret as midi number as long as its not marked as frequency
   if (typeof value === 'object') {
     if (value.freq) {
@@ -263,8 +263,8 @@ export const fractionalArgs = (fn) => mapArgs(fn, parseFractional);
 
 /**
  * @template T
- * @param {number} index 
- * @param {T[]} value 
+ * @param {number} index
+ * @param {T[]} value
  * @returns [T[],T[]]
  */
 export const splitAt = function (index, value) {
