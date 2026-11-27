@@ -42,8 +42,8 @@ const _bjorklund = function (n: number[], x: number[][][]): [number[], number[][
 
 /**
  * creates a Bjorklund rhythm pattern
- * @param {number} ons 
- * @param {number} steps 
+ * @param {number} ons
+ * @param {number} steps
  * @returns {number[]} of 1 and 0s
  */
 export const bjorklund = function (ons: number, steps: number) {
@@ -56,7 +56,6 @@ export const bjorklund = function (ons: number, steps: number) {
   const pattern = flatten(result[1][0]).concat(flatten(result[1][1]));
   return inverted ? pattern.map((x) => 1 - x) : pattern;
 };
-
 
 /**
  * @example // A thirteenth-century Persian rhythm called Khafif-e-ramal.
