@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import js from '@eslint/js';
 import { FlatCompat } from '@eslint/eslintrc';
 import { jsdoc } from 'eslint-plugin-jsdoc';
+import tseslint from 'typescript-eslint';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -95,7 +96,7 @@ export default [
     },
   },
   jsdoc({
-    config: 'flat/recommended-error',
+    config: 'flat/recommended-typescript-error',
     rules: {
       'jsdoc/no-undefined-types': [
         'error',
@@ -127,6 +128,15 @@ export default [
       'jsdoc/check-alignment': 0,
       'jsdoc/reject-any-type': 0,
       'jsdoc/reject-function-type': 0,
+      'jsdoc/no-types': 0,
     },
+  }),
+  ...tseslint.configs.recommended.map((config) => ({
+    ...config,
+    files: ['packages/**/*.mts', 'packages/**/*.ts'],
+  })),
+  jsdoc({
+    files: ['packages/**/*.mts', 'packages/**/*.ts'],
+    'jsdoc/require-jsdoc': ['error', { publicOnly: 'true' }],
   }),
 ];

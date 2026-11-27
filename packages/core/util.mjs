@@ -171,7 +171,7 @@ export const getFreq = (hap) => getFrequency(hap);
  * @template T
  * @param {T[]} arr
  * @param {number} n
- * @return {T[]}
+ * @returns {T[]}
  */
 export const rotate = (arr, n) => arr.slice(n).concat(arr.slice(0, n));
 
@@ -261,7 +261,7 @@ export function parseFractional(numOrString) {
 
 export const fractionalArgs = (fn) => mapArgs(fn, parseFractional);
 
-/**
+/** Splits an array an an index
  * @template T
  * @param {number} index
  * @param {T[]} value
@@ -277,7 +277,7 @@ export const splitAt = function (index, value) {
  * @param {function(X,Y):O} f
  * @param {X[]} xs
  * @param {Y[]} ys
- * @return O[]
+ * @returns O[]
  */
 export const zipWith = (f, xs, ys) => xs.map((n, i) => f(n, ys[i]));
 

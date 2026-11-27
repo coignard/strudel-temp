@@ -10,9 +10,9 @@ https://rohandrape.net/?t=hmt
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details. You should have received a copy of the GNU Affero General Public License along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import { timeCat, register, silence, stack, pure, _morph, Pattern, struct, fast, slow, late } from './pattern.mjs';
+import { timeCat, register, silence, _morph, Pattern, struct, fast, late } from './pattern.mjs';
 import { rotate, flatten, splitAt, zipWith } from './util.mjs';
-import Fraction, { lcm } from './fraction.mjs';
+import Fraction from './fraction.mjs';
 
 const left = function <T>(n: number[], x: T[][][]): [number[], T[][][]] {
   const [ons, offs] = n;
@@ -143,7 +143,7 @@ const _euclidRot = function (pulses: number, steps: number, rotation: number) {
 };
 
 const _euclidLegato = function (pulses: number, steps: number, rotation: number, pat: Pattern) {
-  var bin_pat = _euclidRot(pulses, steps, 0);
+  let bin_pat = _euclidRot(pulses, steps, 0);
   // Because the `gapless` algorithm logic assumes the first entry in bin_pat is a 1,
   // we rotate the pattern so the first onset is at the start.
   const firstOnset = bin_pat.indexOf(1);
@@ -176,7 +176,7 @@ const _euclid = function (pulses: number, steps: number, rotation: number, pat: 
  * @param {number} pulses
  * @param {number} steps
  * @param {Pattern} pat
- * @return {Pattern}
+ * @returns {Pattern}
  * @memberof Pattern.prototype
  * @tags temporal
  */
@@ -188,7 +188,7 @@ export const { euclid } = register(['euclid'], function (pulses: number, steps: 
  * @name bjork
  * @param {number | number[]} euc
  * @param {Pattern} pat
- * @return {Pattern}
+ * @returns {Pattern}
  * @memberof Pattern.prototype
  * @tags temporal
  */
@@ -206,7 +206,7 @@ export const { bjork } = register(['bjork'], function (euc: number | number[], p
  * @param {number} steps
  * @param {number} rotation
  * @param {Pattern} pat
- * @return {Pattern}
+ * @returns {Pattern}
  * @memberof Pattern.prototype
  * @tags temporal
  */

@@ -55,7 +55,8 @@
     "@strudel/tonal": "workspace:*",
     "@strudel/transpiler": "workspace:*",
     "@strudel/webaudio": "workspace:*",
-    "@strudel/xen": "workspace:*"
+    "@strudel/xen": "workspace:*",
+    "typescript-eslint": "^8.74.0"
   },
   "devDependencies": {
     "@eslint/compat": "^1.2.5",
@@ -75,9 +76,9 @@
     "jsdoc-json": "^2.0.2",
     "lerna": "^8.1.9",
     "prettier": "^3.4.2",
+    "typescript": "^6.0.2",
     "vite-plugin-bundle-audioworklet": "workspace:*",
-    "vitest": "^3.0.4",
-    "typescript": "^7.0.2"
+    "vitest": "^3.0.4"
   },
   "engines": {
     "node": ">=18.0.0"
