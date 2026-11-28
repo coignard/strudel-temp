@@ -1,5 +1,5 @@
 import reverbGen from './reverbGen.mjs';
-import { clamp } from './util.mjs';
+import { clamp } from './util.mts';
 
 if (typeof AudioContext !== 'undefined') {
   BaseAudioContext.prototype.adjustLength = function (duration, buffer, speed = 1, offsetAmount = 0) {

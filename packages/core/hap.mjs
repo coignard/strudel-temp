@@ -6,26 +6,29 @@ This program is free software: you can redistribute it and/or modify it under th
 import Fraction from './fraction.mjs';
 import { stringifyValues } from './util.mjs';
 
+/** 
+ * Event class, representing a value active during the timespan
+ * 'part'. This might be a fragment of an event, in which case the
+ * timespan will be smaller than the 'whole' timespan, otherwise the
+ * two timespans will be the same. The 'part' must never extend outside of the
+ * 'whole'. If the event represents a continuously changing value
+ * then the whole will be returned as None, in which case the given
+ * value will have been sampled from the point halfway between the
+ * start and end of the 'part' timespan.
+ * The context is to store metadata, including a list of source code locations causing the event.
+ *
+ * The word 'Event' is more or less a reserved word in javascript, hence this
+ * class is named called 'Hap'.
+ * @class
+ */
 export class Hap {
-  /*
-      Event class, representing a value active during the timespan
-      'part'. This might be a fragment of an event, in which case the
-      timespan will be smaller than the 'whole' timespan, otherwise the
-      two timespans will be the same. The 'part' must never extend outside of the
-      'whole'. If the event represents a continuously changing value
-      then the whole will be returned as None, in which case the given
-      value will have been sampled from the point halfway between the
-      start and end of the 'part' timespan.
-      The context is to store metadata, including a list of source code locations causing the event.
-
-      The word 'Event' is more or less a reserved word in javascript, hence this
-      class is named called 'Hap'.
-      */
-
   constructor(whole, part, value, context = {}, stateful = false) {
     this.whole = whole;
     this.part = part;
     this.value = value;
+    /**
+     * @type {{type:string}} context 
+     */
     this.context = context;
     this.stateful = stateful;
     if (stateful) {

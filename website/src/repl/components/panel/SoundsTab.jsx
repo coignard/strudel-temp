@@ -7,7 +7,7 @@ import { ButtonGroup } from './Forms.jsx';
 import ImportSoundsButton from './ImportSoundsButton.jsx';
 import { Textbox } from '@src/repl/components/panel/SettingsTab.jsx';
 import { ActionButton } from '../button/action-button.jsx';
-import { confirmDialog } from '@src/repl/util.mjs';
+import { confirmDialog } from '@src/repl/util.mts';
 import { clearIDB, userSamplesDBConfig } from '@src/repl/idbutils.mjs';
 import { prebake } from '@src/repl/prebake.mjs';
 

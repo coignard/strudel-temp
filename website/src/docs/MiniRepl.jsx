@@ -6,7 +6,7 @@ import { transpiler } from '@strudel/transpiler';
 import { getAudioContext, webaudioOutput, initAudioOnFirstClick } from '@strudel/webaudio';
 import { StrudelMirror } from '@strudel/codemirror';
 import { prebake } from '../repl/prebake.mjs';
-import { loadModules, setVersionDefaultsFrom } from '../repl/util.mjs';
+import { loadModules, setVersionDefaultsFrom } from '../repl/util.mts';
 import Claviature from '@components/Claviature';
 import useClient from '@src/useClient.mjs';
 

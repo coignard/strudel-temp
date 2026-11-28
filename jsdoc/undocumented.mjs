@@ -73,7 +73,7 @@ const paths = dependencyTree.toList({
   directory: resolve(__dirname),
   filter: (path) => !path.includes('node_modules'),
 });
-// const paths = ['../packages/core/pattern.mjs', '../packages/core/hap.mjs'].map((rel) => resolve(__dirname, rel));
+// const paths = ['../packages/core/pattern.mjs', '../packages/core/hap.mts'].map((rel) => resolve(__dirname, rel));
 
 const undocumented = Object.fromEntries(
   await Promise.all(

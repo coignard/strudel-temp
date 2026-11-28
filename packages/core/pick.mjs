@@ -6,7 +6,7 @@ This program is free software: you can redistribute it and/or modify it under th
 
 import { Pattern, reify, silence, register } from './pattern.mjs';
 
-import { _mod, clamp, objectMap } from './util.mjs';
+import { _mod, clamp, objectMap } from './util.mts';
 
 const _pick = function (lookup, pat, modulo = true) {
   const array = Array.isArray(lookup);

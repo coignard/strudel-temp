@@ -1,4 +1,4 @@
-import { clamp } from './util.mjs';
+import { clamp } from './util.mts';
 import { getSuperdoughAudioController, registerSound, soundMap } from './superdough.mjs';
 import { getAudioContext } from './audioContext.mjs';
 import {

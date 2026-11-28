@@ -2,7 +2,7 @@ import { getAudioContext } from './audioContext.mjs';
 import { logger } from './logger.mjs';
 import { getNoiseBuffer } from './noise.mjs';
 import { getNodeFromPool } from './nodePools.mjs';
-import { clamp, nanFallback, midiToFreq, noteToMidi } from './util.mjs';
+import { clamp, nanFallback, midiToFreq, noteToMidi } from './util.mts';
 
 export const noises = ['pink', 'white', 'brown', 'crackle'];
 

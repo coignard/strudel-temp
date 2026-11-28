@@ -13,7 +13,7 @@ export { Fraction, controls, createClock };
 export * from './controls.mjs';
 export * from './cyclist.mjs';
 export * from './evaluate.mjs';
-export * from './hap.mjs';
+export * from './hap.mts';
 export * from './impure.mjs';
 export * from './logger.mjs';
 export * from './pattern.mjs';
@@ -25,7 +25,7 @@ export * from './state.mjs';
 export * from './schedulerState.mjs';
 export * from './timespan.mjs';
 export * from './ui.mjs';
-export * from './util.mjs';
+export * from './util.mts';
 export { default as drawLine } from './drawLine.mjs';
 // below won't work with runtime.mjs (json import fails)
 /* import * as p from './package.json';

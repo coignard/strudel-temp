@@ -7,7 +7,7 @@ This program is free software: you can redistribute it and/or modify it under th
 import './feedbackdelay.mjs';
 import './reverb.mjs';
 import './vowel.mjs';
-import { clamp, nanFallback, _mod, cycleToSeconds, pickAndRename } from './util.mjs';
+import { clamp, nanFallback, _mod, cycleToSeconds, pickAndRename } from './util.mts';
 import workletsUrl from './worklets.mjs?audioworklet';
 import { getNodeFromPool, isPoolable, releaseNodeToPool } from './nodePools.mjs';
 import {

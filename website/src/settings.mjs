@@ -1,7 +1,7 @@
 import { persistentMap } from '@nanostores/persistent';
 import { useStore } from '@nanostores/react';
 import { register } from '@strudel/core';
-import { isUdels } from './repl/util.mjs';
+import { isUdels } from './repl/util.mts';
 import { computed } from 'nanostores';
 
 export const audioEngineTargets = {

@@ -8,7 +8,7 @@ import { getAudioContext } from './audioContext.mjs';
 import { gainNode, getEnvelope, getLfo, webAudioTimeout } from './helpers.mjs';
 import { errorLogger } from './logger.mjs';
 import { getSuperdoughControlTargets } from './superdoughdata.mjs';
-import { clamp } from './util.mjs';
+import { clamp } from './util.mts';
 
 const getNodeParam = (node, name) => {
   // Worklet case

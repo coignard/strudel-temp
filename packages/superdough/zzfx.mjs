@@ -1,5 +1,5 @@
 //import { ZZFX } from 'zzfx';
-import { midiToFreq, noteToMidi } from './util.mjs';
+import { midiToFreq, noteToMidi } from './util.mts';
 import { registerSound } from './superdough.mjs';
 import { getAudioContext } from './audioContext.mjs';
 import { buildSamples } from './zzfx_fork.mjs';
@@ -91,7 +91,7 @@ export function registerZZFXSounds() {
         return {
           node: o,
           nodes: { source: [o] },
-          stop: () => {},
+          stop: () => { },
         };
       },
       { type: 'synth', prebake: true },

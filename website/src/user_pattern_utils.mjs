@@ -3,7 +3,7 @@ import { useStore } from '@nanostores/react';
 import { logger } from '@strudel/core';
 import { nanoid } from 'nanoid';
 import { settingsMap } from './settings.mjs';
-import { confirmDialog, parseJSON, supabase } from './repl/util.mjs';
+import { confirmDialog, parseJSON, supabase } from './repl/util.mts';
 
 export let $publicPatterns = atom([]);
 export let $featuredPatterns = atom([]);

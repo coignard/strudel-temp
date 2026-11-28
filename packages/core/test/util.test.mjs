@@ -23,7 +23,7 @@ import {
   splitAt,
   tokenizeNote,
   zipWith,
-} from '../util.mjs';
+} from '../util.mts';
 import { describe, expect, it } from 'vitest';
 
 describe('isNote', () => {

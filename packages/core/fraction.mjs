@@ -6,7 +6,7 @@ This program is free software: you can redistribute it and/or modify it under th
 
 import Fraction from 'fraction.js';
 import { TimeSpan } from './timespan.mjs';
-import { removeUndefineds } from './util.mjs';
+import { removeUndefineds } from './util.mts';
 
 // Returns the start of the cycle.
 Fraction.prototype.sam = function () {

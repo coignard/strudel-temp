@@ -1,6 +1,6 @@
 import { errorLogger } from '@strudel/core';
 import { storePrebakeScript } from '../../../settings.mjs';
-import { confirmDialog } from '@src/repl/util.mjs';
+import { confirmDialog } from '@src/repl/util.mts';
 
 async function importScript(script, updateEditor) {
   const reader = new FileReader();

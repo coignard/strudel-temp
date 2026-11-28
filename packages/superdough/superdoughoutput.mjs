@@ -9,7 +9,7 @@ This program is free software: you can redistribute it and/or modify it under th
 
 import { effectSend, getWorklet, webAudioTimeout } from './helpers.mjs';
 import { errorLogger } from './logger.mjs';
-import { clamp } from './util.mjs';
+import { clamp } from './util.mts';
 
 const hasChanged = (now, before) => now !== undefined && now !== before;
 // Node with fixed stereo channel count to prevent clicking when the input signal

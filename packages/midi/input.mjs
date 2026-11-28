@@ -6,7 +6,7 @@ This program is free software: you can redistribute it and/or modify it under th
 
 import { WebMidi } from 'webmidi';
 import { logger, ref } from '@strudel/core';
-import { getDevice } from './util.mjs';
+import { getDevice } from './util.mts';
 
 /**
  * MIDI input device wrapper that manages connection and reconnection, tracks

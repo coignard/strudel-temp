@@ -11,7 +11,7 @@ This program is free software: you can redistribute it and/or modify it under th
 */
 
 import { timeCat, register, silence, _morph, Pattern, struct, fast, late } from './pattern.mjs';
-import { rotate, flatten, splitAt, zipWith } from './util.mjs';
+import { rotate, flatten, splitAt, zipWith } from './util.mts';
 import Fraction from './fraction.mjs';
 
 const left = function <T>(n: number[], x: T[][][]): [number[], T[][][]] {
