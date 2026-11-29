@@ -90,6 +90,11 @@ Fraction.prototype.or = function (other) {
   return this.eq(0) ? other : this;
 };
 
+/**
+ * Prefer using string over numbers
+ * @param {number | string} n 
+ * @returns {Fraction}
+ */
 const fraction = (n) => {
   if (typeof n === 'number') {
     /*

@@ -136,7 +136,7 @@
     "Value",
     "map"
   ],
-  "/packages/core/drawLine.mjs": [],
+  "/packages/core/drawLine.mts": [],
   "/packages/core/pattern.mjs": [
     "setStringParser",
     "polyrhythm",

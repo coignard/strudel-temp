@@ -24,7 +24,7 @@ import {
   zipWith,
   stringifyValues,
 } from './util.mts';
-import drawLine from './drawLine.mjs';
+import drawLine from './drawLine.mts';
 import { errorLogger, logger } from './logger.mjs';
 import { strudelScope } from './evaluate.mjs';
 import { getClockTime } from './schedulerState.mts';

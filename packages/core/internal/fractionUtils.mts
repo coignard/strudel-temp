@@ -1,4 +1,6 @@
 import Fraction from "fraction.js";
+import newFraction from "../fraction.mjs"
+import { removeUndefineds } from "../util.mts";
 
 export default {
     sam(fraction: Fraction) {
@@ -19,5 +21,13 @@ export default {
     show(/* excludeWhole = false */fraction: Fraction) {
         // return this.toFraction(excludeWhole);
         return fraction.s * fraction.n + '/' + fraction.d;
+    },
+    gcd(...fractions: Fraction[]) {
+        fractions = removeUndefineds(fractions);
+        if (fractions.length === 0) {
+            return undefined;
+        }
+
+        return fractions.reduce((gcd, fraction) => gcd.gcd(fraction), newFraction(1));
     }
 }

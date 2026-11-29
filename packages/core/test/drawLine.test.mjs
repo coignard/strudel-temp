@@ -6,7 +6,7 @@ This program is free software: you can redistribute it and/or modify it under th
 
 import { fastcat, stack, slowcat, silence, pure } from '../pattern.mjs';
 import { describe, it, expect } from 'vitest';
-import drawLine from '../drawLine.mjs';
+import drawLine from '../drawLine.mts';
 
 describe('drawLine', () => {
   it('supports equal lengths', () => {
