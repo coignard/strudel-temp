@@ -423,7 +423,7 @@
     "repl",
     "getTrigger"
   ],
-  "/packages/core/ui.mjs": [
+  "/packages/core/ui.mts": [
     "backgroundImage",
     "cleanupUi"
   ],
