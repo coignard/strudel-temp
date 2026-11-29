@@ -11,7 +11,7 @@ import createClock from './zyklus.mts';
 import { logger } from './logger.mjs';
 export { Fraction, controls, createClock };
 export * from './controls.mjs';
-export * from './cyclist.mjs';
+export * from './cyclist.mts';
 export * from './evaluate.mjs';
 export * from './hap.mts';
 export * from './impure.mjs';

@@ -27,7 +27,7 @@ export class Hap {
     this.part = part;
     this.value = value;
     /**
-     * @type {{type:string}} context 
+     * @type {{type:string,processParts:any}} context 
      */
     this.context = context;
     this.stateful = stateful;

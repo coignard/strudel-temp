@@ -1,13 +1,33 @@
 /*
-cyclist.mjs - event scheduler for a single strudel instance. for multi-instance scheduler, see - see <https://codeberg.org/uzu/strudel/src/branch/main/packages/core/neocyclist.mjs>
-Copyright (C) 2022 Strudel contributors - see <https://codeberg.org/uzu/strudel/src/branch/main/packages/core/cyclist.mjs>
+cyclist.mts - event scheduler for a single strudel instance. for multi-instance scheduler, see - see <https://codeberg.org/uzu/strudel/src/branch/main/packages/core/neocyclist.mts>
+Copyright (C) 2022 Strudel contributors - see <https://codeberg.org/uzu/strudel/src/branch/main/packages/core/cyclist.mts>
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details. You should have received a copy of the GNU Affero General Public License along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import createClock from './zyklus.mts';
 import { errorLogger, logger } from './logger.mjs';
+import Hap from './hap.mjs';
+import { Pattern } from './pattern.mjs';
+import Fraction from 'fraction.js';
 
 export class Cyclist {
+  started: boolean;
+  beforeStart: () => void | undefined;
+  cps: number;
+  checkpoint: {
+    // new checkpoints are created when there's a change in cps
+    cycles: number; // number of cycles when cps was changed
+    seconds: number;
+  };
+  num_ticks_since_checkpoint: number;
+  lastTick: number;
+  lastBegin: number;
+  lastEnd: number;
+  getTime: any;
+  onToggle: any;
+  latency: number;
+  clock: { setDuration: (setter: (_: number) => number) => number; start: () => void; stop: () => void; pause: () => void; duration: number; interval: number; getPhase: () => number; minLatency: number; };
+  pattern: Pattern | undefined;
   constructor({
     interval,
     onSchedule,
@@ -19,6 +39,17 @@ export class Cyclist {
     setInterval,
     clearInterval,
     beforeStart,
+  }: {
+    getTime: () => number,
+    latency: number,
+    beforeStart: () => void | undefined,
+    interval: number,
+    clearInterval: any,
+    setInterval: any,
+    onError: any,
+    onToggle: any,
+    onTrigger: any,
+    onSchedule: any
   }) {
     if (onTrigger) {
       throw new Error(
@@ -73,11 +104,11 @@ export class Cyclist {
 
             // query the pattern for events
             const haps = this.pattern
-              .queryArc(begin, end, { _cps: this.cps, cyclist: 'cyclist' })
-              .filter((hap) => hap.hasOnset() || hap.context.processParts)
+              ?.queryArc(begin, end, { _cps: this.cps, cyclist: 'cyclist' })
+              ?.filter((hap: Hap) => hap.hasOnset() || hap.context.processParts)
               // Sort the haps based on their onset, so cps changes within the
               // tick duration happen in the correct order.
-              .sort((a, b) => {
+              ?.sort((a, b) => {
                 const aBegin = a.part.begin;
                 const bBegin = b.part.begin;
                 // If haps happen at the same time, trigger the haps that cause
@@ -95,7 +126,7 @@ export class Cyclist {
                 return aBegin.sub(bBegin);
               });
 
-            haps.forEach((hap) => {
+            haps?.forEach((hap: Hap) => {
               const targetTime = (hap.part.begin - this.checkpoint.cycles) / this.cps + this.checkpoint.seconds;
               if (tickEndTime < targetTime) {
                 // If the targetTime exceeds the tickEndTime, this means
@@ -157,7 +188,7 @@ export class Cyclist {
     const secondsSinceLastTick = this.getTime() - this.lastTick - this.clock.duration;
     return this.lastBegin + secondsSinceLastTick * this.cps; // + this.clock.minLatency;
   }
-  setStarted(v) {
+  setStarted(v: boolean) {
     this.started = v;
     this.onToggle?.(v);
   }
@@ -186,7 +217,7 @@ export class Cyclist {
     this.lastEnd = 0;
     this.setStarted(false);
   }
-  async setPattern(pat, autostart = false) {
+  async setPattern(pat: Pattern, autostart = false) {
     this.pattern = pat;
     if (autostart && !this.started) {
       await this.start();
@@ -199,7 +230,7 @@ export class Cyclist {
     this.cps = cps;
     this.num_ticks_since_checkpoint = 0;
   }
-  log(begin, end, haps) {
+  log(begin: number, end: number, haps: Hap[]) {
     const onsets = haps.filter((h) => h.hasOnset());
     console.log(`${begin.toFixed(4)} - ${end.toFixed(4)} ${Array(onsets.length).fill('I').join('')}`);
   }

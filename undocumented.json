@@ -409,10 +409,10 @@
     "evalScope",
     "evaluate"
   ],
-  "/packages/core/neocyclist.mjs": [
+  "/packages/core/neocyclist.mts": [
     "NeoCyclist"
   ],
-  "/packages/core/cyclist.mjs": [
+  "/packages/core/cyclist.mts": [
     "Cyclist"
   ],
   "/packages/core/time.mjs": [

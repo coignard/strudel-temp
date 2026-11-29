@@ -1,5 +1,5 @@
-import { NeoCyclist } from './neocyclist.mjs';
-import { Cyclist } from './cyclist.mjs';
+import { NeoCyclist } from './neocyclist.mts';
+import { Cyclist } from './cyclist.mts';
 import { evaluate as _evaluate } from './evaluate.mjs';
 import { errorLogger, logger } from './logger.mjs';
 import {
