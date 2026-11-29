@@ -1,10 +1,13 @@
 /*
-hap.mjs - <short description TODO>
-Copyright (C) 2022 Strudel contributors - see <https://codeberg.org/uzu/strudel/src/branch/main/packages/core/hap.mjs>
+hap.mts - <short description TODO>
+Copyright (C) 2022 Strudel contributors - see <https://codeberg.org/uzu/strudel/src/branch/main/packages/core/hap.mts>
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details. You should have received a copy of the GNU Affero General Public License along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
-import Fraction from './fraction.mjs';
+import Fraction from 'fraction.js';
+import newFraction from './fraction.mjs';
+import TimeSpan from './timespan.mts';
 import { stringifyValues } from './util.mts';
+import fractionUtils from './internal/fractionUtils.mts';
 
 /** 
  * Event class, representing a value active during the timespan
@@ -22,7 +25,12 @@ import { stringifyValues } from './util.mts';
  * @class
  */
 export class Hap {
-  constructor(whole, part, value, context = {}, stateful = false) {
+  whole: TimeSpan | undefined;
+  part: TimeSpan;
+  value: any;
+  context: { type?: string, processParts?: any, locations?: any, tags?: any };
+  stateful: boolean;
+  constructor(whole: TimeSpan | undefined, part: TimeSpan, value: any, context: { type?: string, processParts?: any, locations?: any, tags?: any } = {}, stateful = false) {
     this.whole = whole;
     this.part = part;
     this.value = value;
@@ -39,52 +47,52 @@ export class Hap {
   get duration() {
     let duration;
     if (typeof this.value?.duration === 'number') {
-      duration = Fraction(this.value.duration);
+      duration = newFraction(this.value.duration);
     } else {
-      duration = this.whole.end.sub(this.whole.begin);
+      duration = this.whole?.end?.sub(this.whole.begin);
     }
     if (typeof this.value?.clip === 'number') {
-      return duration.mul(this.value.clip);
+      return duration?.mul(this.value.clip);
     }
     return duration;
   }
 
   get endClipped() {
-    return this.whole.begin.add(this.duration);
+    return this.whole!.begin.add(this.duration!);
   }
 
-  isActive(currentTime) {
-    return this.whole.begin <= currentTime && this.endClipped >= currentTime;
+  isActive(currentTime: Fraction) {
+    return this.whole!.begin <= currentTime && this.endClipped! >= currentTime;
   }
 
-  isInPast(currentTime) {
-    return currentTime > this.endClipped;
+  isInPast(currentTime: Fraction) {
+    return currentTime > this.endClipped!;
   }
-  isInNearPast(margin, currentTime) {
-    return currentTime - margin <= this.endClipped;
+  isInNearPast(margin: Fraction, currentTime: Fraction) {
+    return currentTime.valueOf() - margin.valueOf() <= this.endClipped!.valueOf();
   }
 
-  isInFuture(currentTime) {
-    return currentTime < this.whole.begin;
+  isInFuture(currentTime: Fraction) {
+    return currentTime.valueOf() < this.whole!.begin.valueOf();
   }
-  isInNearFuture(margin, currentTime) {
-    return currentTime < this.whole.begin && currentTime > this.whole.begin - margin;
+  isInNearFuture(margin: Fraction, currentTime: Fraction) {
+    return currentTime.valueOf() < this.whole!.begin.valueOf() && currentTime.valueOf() > this.whole!.begin.valueOf() - margin.valueOf();
   }
-  isWithinTime(min, max) {
-    return this.whole.begin <= max && this.endClipped >= min;
+  isWithinTime(min: Fraction, max: Fraction) {
+    return this.whole!.begin.valueOf() <= max.valueOf() && this.endClipped!.valueOf() >= min.valueOf();
   }
 
   wholeOrPart() {
     return this.whole ? this.whole : this.part;
   }
 
-  withSpan(func) {
+  withSpan(func: (arg0: TimeSpan) => TimeSpan) {
     // Returns a new hap with the function f applies to the hap timespan.
     const whole = this.whole ? func(this.whole) : undefined;
     return new Hap(whole, func(this.part), this.value, this.context);
   }
 
-  withValue(func) {
+  withValue(func: (arg0: number | boolean | Fraction | ((_: any) => any)) => number | boolean | Fraction | ((_: any) => any)) {
     // Returns a new hap with the function f applies to the hap value.
     return new Hap(this.whole, this.part, func(this.value), this.context);
   }
@@ -95,25 +103,25 @@ export class Hap {
     return this.whole != undefined && this.whole.begin.equals(this.part.begin);
   }
 
-  hasTag(tag) {
+  hasTag(tag: any) {
     return this.context.tags?.includes(tag);
   }
 
-  resolveState(state) {
+  resolveState(state: any) {
     if (this.stateful && this.hasOnset()) {
       console.log('stateful');
-      const func = this.value;
+      const func = this.value as ((_: any) => any);
       const [newState, newValue] = func(state);
       return [newState, new Hap(this.whole, this.part, newValue, this.context, false)];
     }
     return [state, this];
   }
 
-  spanEquals(other) {
-    return (this.whole == undefined && other.whole == undefined) || this.whole.equals(other.whole);
+  spanEquals(other: Hap) {
+    return (this.whole == undefined && other.whole == undefined) || this.whole!.equals(other.whole!);
   }
 
-  equals(other) {
+  equals(other: Hap) {
     return (
       this.spanEquals(other) &&
       this.part.equals(other.part) &&
@@ -135,7 +143,7 @@ export class Hap {
     } else {
       var is_whole = this.whole.begin.equals(this.part.begin) && this.whole.end.equals(this.part.end);
       if (!this.whole.begin.equals(this.part.begin)) {
-        spans = this.whole.begin.show() + ' ⇜ ';
+        spans = fractionUtils.show(this.whole.begin) + ' ⇜ ';
       }
       if (!is_whole) {
         spans += '(';
@@ -145,7 +153,7 @@ export class Hap {
         spans += ')';
       }
       if (!this.whole.end.equals(this.part.end)) {
-        spans += ' ⇝ ' + this.whole.end.show();
+        spans += ' ⇝ ' + fractionUtils.show(this.whole.end);
       }
     }
     return '[ ' + spans + ' | ' + value + ' ]';
@@ -155,16 +163,16 @@ export class Hap {
     return `${this.whole == undefined ? '~' : this.whole.show()}: ${stringifyValues(this.value, compact)}`;
   }
 
-  combineContext(b) {
+  combineContext(b: { context: { locations?: any; }; }) {
     const a = this;
     return { ...a.context, ...b.context, locations: (a.context.locations || []).concat(b.context.locations || []) };
   }
 
-  setContext(context) {
+  setContext(context: { locations?: any } | undefined) {
     return new Hap(this.whole, this.part, this.value, context);
   }
 
-  withContext(f) {
+  withContext(f: (arg0: {}) => {} | undefined) {
     return new Hap(this.whole, this.part, this.value, f(this.context));
   }
 
@@ -176,7 +184,6 @@ export class Hap {
     if (typeof this.value !== 'object') {
       throw new Error(
         `expected hap.value to be an object, but got "${this.value}". Hint: append .note() or .s() to the end`,
-        'error',
       );
     }
   }

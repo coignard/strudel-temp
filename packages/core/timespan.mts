@@ -12,7 +12,7 @@ export class TimeSpan {
   begin: Fraction;
   end: Fraction;
 
-  constructor(begin: Fraction, end: Fraction) {
+  constructor(begin: string | number | Fraction, end: string | number | Fraction) {
     this.begin = newFraction(begin);
     this.end = newFraction(end);
   }

@@ -5,7 +5,7 @@ This program is free software: you can redistribute it and/or modify it under th
 */
 
 import Fraction, { gcd } from './fraction.mjs';
-import Hap from './hap.mjs';
+import Hap from './hap.mts';
 import { Pattern } from './pattern.mjs';
 
 /**

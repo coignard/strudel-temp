@@ -6,7 +6,7 @@ This program is free software: you can redistribute it and/or modify it under th
 
 import createClock from './zyklus.mts';
 import { errorLogger, logger } from './logger.mjs';
-import Hap from './hap.mjs';
+import Hap from './hap.mts';
 import { Pattern } from './pattern.mjs';
 import Fraction from 'fraction.js';
 

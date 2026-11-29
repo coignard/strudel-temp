@@ -92,7 +92,7 @@ Fraction.prototype.or = function (other) {
 
 /**
  * Prefer using string over numbers
- * @param {number | string} n 
+ * @param {number | bigint | string | Fraction} n 
  * @returns {Fraction}
  */
 const fraction = (n) => {
