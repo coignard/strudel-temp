@@ -82,7 +82,7 @@
     "gcd",
     "lcm"
   ],
-  "/packages/core/timespan.mjs": [
+  "/packages/core/timespan.mts": [
     "TimeSpan"
   ],
   "/packages/core/hap.mts": [

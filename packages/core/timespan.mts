@@ -1,22 +1,27 @@
 /*
-timespan.mjs - <short description TODO>
-Copyright (C) 2022 Strudel contributors - see <https://codeberg.org/uzu/strudel/src/branch/main/packages/core/timespan.mjs>
+timespan.mts - <short description TODO>
+Copyright (C) 2022 Strudel contributors - see <https://codeberg.org/uzu/strudel/src/branch/main/packages/core/timespan.mts>
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details. You should have received a copy of the GNU Affero General Public License along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import Fraction from './fraction.mjs';
+import Fraction from 'fraction.js';
+import newFraction from './fraction.mjs';
+import fractionUtils from './internal/fractionUtils.mts';
 
 export class TimeSpan {
-  constructor(begin, end) {
-    this.begin = Fraction(begin);
-    this.end = Fraction(end);
+  begin: Fraction;
+  end: Fraction;
+
+  constructor(begin: Fraction, end: Fraction) {
+    this.begin = newFraction(begin);
+    this.end = newFraction(end);
   }
 
   get spanCycles() {
     const spans = [];
     var begin = this.begin;
     const end = this.end;
-    const end_sam = end.sam();
+    const end_sam = fractionUtils.sam(end);
 
     // Support zero-width timespans
     if (begin.equals(end)) {
@@ -25,12 +30,12 @@ export class TimeSpan {
 
     while (end.gt(begin)) {
       // If begin and end are in the same cycle, we're done.
-      if (begin.sam().equals(end_sam)) {
+      if (fractionUtils.sam(begin).equals(end_sam)) {
         spans.push(new TimeSpan(begin, this.end));
         break;
       }
       // add a timespan up to the next sam
-      const next_begin = begin.nextSam();
+      const next_begin = fractionUtils.nextSam(begin);
       spans.push(new TimeSpan(begin, next_begin));
 
       // continue with the next cycle
@@ -47,34 +52,34 @@ export class TimeSpan {
     // Shifts a timespan to one of equal duration that starts within cycle zero.
     // (Note that the output timespan probably does not start *at* Time 0 --
     // that only happens when the input Arc starts at an integral Time.)
-    const b = this.begin.cyclePos();
+    const b = fractionUtils.cyclePos(this.begin);
     const e = b.add(this.duration);
     return new TimeSpan(b, e);
   }
 
-  withTime(func_time) {
+  withTime(func_time: (_: Fraction) => Fraction) {
     // Applies given function to both the begin and end time of the timespan"""
     return new TimeSpan(func_time(this.begin), func_time(this.end));
   }
 
-  withEnd(func_time) {
+  withEnd(func_time: (_: Fraction) => Fraction) {
     // Applies given function to the end time of the timespan"""
     return new TimeSpan(this.begin, func_time(this.end));
   }
 
-  withCycle(func_time) {
+  withCycle(func_time: (_: Fraction) => Fraction) {
     // Like withTime, but time is relative to relative to the cycle (i.e. the
     // sam of the start of the timespan)
-    const sam = this.begin.sam();
+    const sam = fractionUtils.sam(this.begin);
     const b = sam.add(func_time(this.begin.sub(sam)));
     const e = sam.add(func_time(this.end.sub(sam)));
     return new TimeSpan(b, e);
   }
 
-  intersection(other) {
+  intersection(other: TimeSpan) {
     // Intersection of two timespans, returns undefined if they don't intersect.
-    const intersect_begin = this.begin.max(other.begin);
-    const intersect_end = this.end.min(other.end);
+    const intersect_begin = fractionUtils.max(other.begin, this.begin);
+    const intersect_end = fractionUtils.min(other.end, this.end);
 
     if (intersect_begin.gt(intersect_end)) {
       return undefined;
@@ -92,7 +97,7 @@ export class TimeSpan {
     return new TimeSpan(intersect_begin, intersect_end);
   }
 
-  intersection_e(other) {
+  intersection_e(other: TimeSpan) {
     // Like 'sect', but raises an exception if the timespans don't intersect.
     const result = this.intersection(other);
     if (result == undefined) {
@@ -102,15 +107,15 @@ export class TimeSpan {
   }
 
   midpoint() {
-    return this.begin.add(this.duration.div(Fraction(2)));
+    return this.begin.add(this.duration.div(newFraction(2)));
   }
 
-  equals(other) {
+  equals(other: TimeSpan) {
     return this.begin.equals(other.begin) && this.end.equals(other.end);
   }
 
   show() {
-    return this.begin.show() + ' → ' + this.end.show();
+    return fractionUtils.show(this.begin) + ' → ' + fractionUtils.show(this.end);
   }
 }
 

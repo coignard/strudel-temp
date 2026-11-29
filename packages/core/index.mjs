@@ -23,7 +23,7 @@ export * from './signal.mjs';
 export * from './speak.mjs';
 export * from './state.mjs';
 export * from './schedulerState.mjs';
-export * from './timespan.mjs';
+export * from './timespan.mts';
 export * from './ui.mjs';
 export * from './util.mts';
 export { default as drawLine } from './drawLine.mjs';
