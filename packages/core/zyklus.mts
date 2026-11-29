@@ -2,8 +2,8 @@
 // TODO: started flag
 
 function createClock(
-  getTime,
-  callback, // called slightly before each cycle
+  getTime: () => number,
+  callback: (phase: number, duration: number, tick: number, t: number) => void, // called slightly before each cycle
   duration = 0.05, // duration of each cycle
   interval = 0.1, // interval between callbacks
   overlap = 0.1, // overlap between callbacks
@@ -15,7 +15,7 @@ function createClock(
   let phase = 0; // next callback time
   let precision = 10 ** 4; // used to round phase
   let minLatency = 0.01;
-  const setDuration = (setter) => (duration = setter(duration));
+  const setDuration = (setter: (_: number) => number) => (duration = setter(duration));
   overlap = overlap || interval / 2;
   const onTick = () => {
     const t = getTime();
@@ -31,7 +31,7 @@ function createClock(
       tick++;
     }
   };
-  let intervalID;
+  let intervalID: string | number | NodeJS.Timeout | undefined;
   const start = () => {
     clear(); // just in case start was called more than once
     onTick();

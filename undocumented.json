@@ -380,7 +380,7 @@
     "bjork",
     "euclidrot"
   ],
-  "/packages/core/zyklus.mjs": [],
+  "/packages/core/zyklus.mts": [],
   "/packages/core/signal.mjs": [
     "steady",
     "signal",
