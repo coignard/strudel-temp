@@ -17,7 +17,7 @@ export * from './hap.mts';
 export * from './impure.mjs';
 export * from './logger.mjs';
 export * from './pattern.mjs';
-export * from './pick.mjs';
+export * from './pick.mts';
 export * from './repl.mjs';
 export * from './signal.mjs';
 export * from './speak.mts';

@@ -405,7 +405,7 @@ export function hash2code(hash: string) {
   //return atob(decodeURIComponent(codeParam || ''));
 }
 
-export function objectMap(obj: any, fn: (..._: any) => any) {
+export function objectMap<T>(obj: any, fn: (..._: any) => any): { [k: string]: any; } {
   if (Array.isArray(obj)) {
     return obj.map(fn);
   }

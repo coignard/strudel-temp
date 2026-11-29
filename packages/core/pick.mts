@@ -1,5 +1,5 @@
 /*
-pick.mjs - methods that use one pattern to pick events from other patterns.
+pick.mts - methods that use one pattern to pick events from other patterns.
 Copyright (C) 2024 Strudel contributors - see <https://codeberg.org/uzu/strudel/src/branch/main/packages/core/signal.mjs>
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details. You should have received a copy of the GNU Affero General Public License along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
@@ -8,16 +8,16 @@ import { Pattern, reify, silence, register } from './pattern.mjs';
 
 import { _mod, clamp, objectMap } from './util.mts';
 
-const _pick = function (lookup, pat, modulo = true) {
+const _pick = function (lookup: Pattern | Record<string, Pattern> | Pattern[], pat: Pattern, modulo = true) {
   const array = Array.isArray(lookup);
   const len = Object.keys(lookup).length;
 
-  lookup = objectMap(lookup, reify);
+  lookup = objectMap(lookup, reify) as Pattern[];
 
   if (len === 0) {
     return silence;
   }
-  return pat.fmap((i) => {
+  return pat.fmap((i: number) => {
     let key = i;
     if (array) {
       key = modulo ? Math.round(key) % len : clamp(Math.round(key), 0, lookup.length - 1);
@@ -31,7 +31,7 @@ const _pick = function (lookup, pat, modulo = true) {
  * The lookup can also be a pattern of objects, such as a pattern of controls, in which case each of its events is used as the lookup table.
  * @tags combiners
  * @param {Pattern} pat
- * @param {*} xs
+ * @param {Pattern | Record<string, Pattern> | Pattern[]} xs
  * @returns {Pattern}
  * @example
  * note("<0 1 2!2 3>".pick(["g a", "e f", "f g f g" , "g c d"]))
@@ -47,15 +47,15 @@ const _pick = function (lookup, pat, modulo = true) {
  * pat.fast("speed".pick(pat))
  */
 
-export const pick = function (lookup, pat) {
+export const pick = function (lookup: Pattern | Record<string, Pattern> | Pattern[], pat: Pattern | Record<string, Pattern> | Pattern[]) {
   // backward compatibility - the args used to be flipped
   if (Array.isArray(pat)) {
     [pat, lookup] = [lookup, pat];
   }
-  return __pick(lookup, pat);
+  return __pick.pick(lookup, pat as Pattern);
 };
 
-const __pick = register('pick', function (lookup, pat) {
+const __pick = register(['pick'], function (lookup: any, pat: Pattern) {
   return _pick(lookup, pat, false).innerJoin();
 });
 
@@ -69,7 +69,7 @@ const __pick = register('pick', function (lookup, pat) {
  * @returns {Pattern}
  */
 
-export const pickmod = register('pickmod', function (lookup, pat) {
+export const { pickmod } = register(['pickmod'], function (lookup: any, pat: any) {
   return _pick(lookup, pat, true).innerJoin();
 });
 
@@ -88,7 +88,7 @@ export const pickmod = register('pickmod', function (lookup, pat) {
  * note("<c2 d2>(3,8)").s("square")
  * .pickF("<jr l> f", { jr:jux(rev), f:fast(2), l:x=>x.lpf(800) })
  */
-export const pickF = register('pickF', function (pickPattern, lookup, pat) {
+export const { pickF } = register(['pickF'], function (pickPattern: any, lookup: any, pat: { apply: (arg0: any) => any; }) {
   return pat.apply(pick(lookup, pickPattern));
 });
 
@@ -100,7 +100,7 @@ export const pickF = register('pickF', function (pickPattern, lookup, pat) {
  * @param {Function[] | object} lookup the array or lookup object of functions from which to pull
  * @returns {Pattern}
  */
-export const pickmodF = register('pickmodF', function (pickPattern, lookup, pat) {
+export const { pickmodF } = register(['pickmodF'], function (pickPattern: any, lookup: any, pat: { apply: (arg0: any) => any; }) {
   return pat.apply(pickmod(lookup, pickPattern));
 });
 
@@ -112,7 +112,7 @@ export const pickmodF = register('pickmodF', function (pickPattern, lookup, pat)
  * @example
  * note("<0*4 1 2*2 3*3>".pickOut(["g a", "e f", "f g f g" , "g c d"]))
  */
-export const pickOut = register('pickOut', function (lookup, pat) {
+export const { pickOut } = register(['pickOut'], function (lookup: any, pat: any) {
   return _pick(lookup, pat, false).outerJoin();
 });
 
@@ -123,7 +123,7 @@ export const pickOut = register('pickOut', function (lookup, pat) {
  * @param {*} xs
  * @returns {Pattern}
  */
-export const pickmodOut = register('pickmodOut', function (lookup, pat) {
+export const { pickmodOut } = register(['pickmodOut'], function (lookup: any, pat: any) {
   return _pick(lookup, pat, true).outerJoin();
 });
 
@@ -133,7 +133,7 @@ export const pickmodOut = register('pickmodOut', function (lookup, pat) {
  * @param {*} xs
  * @returns {Pattern}
  */
-export const pickRestart = register('pickRestart', function (lookup, pat) {
+export const { pickRestart } = register(['pickRestart'], function (lookup: any, pat: any) {
   return _pick(lookup, pat, false).restartJoin();
 });
 
@@ -151,7 +151,7 @@ export const pickRestart = register('pickRestart', function (lookup, pat) {
         d: n("0 -3 0 ~")
       }).scale("C:major").s("piano")
    */
-export const pickmodRestart = register('pickmodRestart', function (lookup, pat) {
+export const { pickmodRestart } = register(['pickmodRestart'], function (lookup: any, pat: any) {
   return _pick(lookup, pat, true).restartJoin();
 });
 
@@ -161,7 +161,7 @@ export const pickmodRestart = register('pickmodRestart', function (lookup, pat) 
  * @param {*} xs
  * @returns {Pattern}
  */
-export const pickReset = register('pickReset', function (lookup, pat) {
+export const { pickReset } = register(['pickReset'], function (lookup: any, pat: any) {
   return _pick(lookup, pat, false).resetJoin();
 });
 
@@ -172,7 +172,7 @@ export const pickReset = register('pickReset', function (lookup, pat) {
  * @param {*} xs
  * @returns {Pattern}
  */
-export const pickmodReset = register('pickmodReset', function (lookup, pat) {
+export const { pickmodReset } = register(['pickmodReset'], function (lookup: any, pat: any) {
   return _pick(lookup, pat, true).resetJoin();
 });
 
@@ -193,7 +193,7 @@ export const pickmodReset = register('pickmodReset', function (lookup, pat) {
  * .inhabit({a: "bd(3,8)", b: "sd sd"}))
  * .slow(4)
  */
-export const { inhabit, pickSqueeze } = register(['inhabit', 'pickSqueeze'], function (lookup, pat) {
+export const { inhabit, pickSqueeze } = register(['inhabit', 'pickSqueeze'], function (lookup: any, pat: any) {
   return _pick(lookup, pat, false).squeezeJoin();
 });
 
@@ -209,7 +209,7 @@ export const { inhabit, pickSqueeze } = register(['inhabit', 'pickSqueeze'], fun
  * @returns {Pattern}
  */
 
-export const { inhabitmod, pickmodSqueeze } = register(['inhabitmod', 'pickmodSqueeze'], function (lookup, pat) {
+export const { inhabitmod, pickmodSqueeze } = register(['inhabitmod', 'pickmodSqueeze'], function (lookup: any, pat: any) {
   return _pick(lookup, pat, true).squeezeJoin();
 });
 
@@ -224,13 +224,13 @@ export const { inhabitmod, pickmodSqueeze } = register(['inhabitmod', 'pickmodSq
  * note(squeeze("<0@2 [1!2] 2>", ["g a", "f g f g" , "g a c d"]))
  */
 
-export const squeeze = (pat, xs) => {
+export const squeeze = (pat: { fmap: (arg0: (i: any) => any) => { (): any; new(): any; squeezeJoin: { (): any; new(): any; }; }; }, xs: any[]) => {
   xs = xs.map(reify);
   if (xs.length == 0) {
     return silence;
   }
   return pat
-    .fmap((i) => {
+    .fmap((i: number) => {
       const key = _mod(Math.round(i), xs.length);
       return xs[key];
     })
