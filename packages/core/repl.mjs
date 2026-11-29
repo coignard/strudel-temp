@@ -9,7 +9,7 @@ import {
   setTime,
   setScheduleFunc,
   setClockTime,
-} from './schedulerState.mjs';
+} from './schedulerState.mts';
 import { evalScope } from './evaluate.mjs';
 import { register, Pattern, isPattern, silence, stack } from './pattern.mjs';
 import { reset_state } from './impure.mjs';
@@ -316,15 +316,15 @@ export function repl({
 
 export const getSchedule =
   ({ onSchedule }) =>
-  async (hap, t, cps) => {
-    try {
-      if (!hap.context.onSchedule || !hap.context.dominantSchedule) {
-        await onSchedule(hap, t, cps);
+    async (hap, t, cps) => {
+      try {
+        if (!hap.context.onSchedule || !hap.context.dominantSchedule) {
+          await onSchedule(hap, t, cps);
+        }
+        if (hap.context.onSchedule) {
+          await hap.context.onSchedule(hap, t, cps);
+        }
+      } catch (err) {
+        errorLogger(err, 'getSchedule');
       }
-      if (hap.context.onSchedule) {
-        await hap.context.onSchedule(hap, t, cps);
-      }
-    } catch (err) {
-      errorLogger(err, 'getSchedule');
-    }
-  };
+    };

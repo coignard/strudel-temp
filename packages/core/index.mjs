@@ -22,7 +22,7 @@ export * from './repl.mjs';
 export * from './signal.mjs';
 export * from './speak.mjs';
 export * from './state.mjs';
-export * from './schedulerState.mjs';
+export * from './schedulerState.mts';
 export * from './timespan.mts';
 export * from './ui.mts';
 export * from './util.mts';

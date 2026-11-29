@@ -1,14 +1,16 @@
 /*
-schedulerState.mjs - Module to pipe out various parameters from the scheduler for global consumption
-Copyright (C) 2026 Strudel contributors - see <https://codeberg.org/uzu/strudel/src/branch/main/packages/core/schedulerState.mjs>
+schedulerState.mts - Module to pipe out various parameters from the scheduler for global consumption
+Copyright (C) 2026 Strudel contributors - see <https://codeberg.org/uzu/strudel/src/branch/main/packages/core/schedulerState.mts>
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details. You should have received a copy of the GNU Affero General Public License along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-let time;
-let cpsFunc;
-let pattern;
-let scheduleFunc;
-let isStarted;
+import { Pattern } from "./pattern.mjs";
+
+let time: (() => number) | undefined = undefined;
+let cpsFunc: (() => number) | undefined = undefined;
+let pattern: Pattern | undefined = undefined;
+let scheduleFunc: any | undefined = undefined;
+let isStarted: boolean | undefined = undefined;
 
 /**
  * Get the current cycle time as a number
@@ -23,11 +25,11 @@ export function getTime() {
   return time();
 }
 
-export function setTime(func) {
+export function setTime(func: () => number) {
   time = func;
 }
 
-let clockTime;
+let clockTime: (() => number) | undefined = undefined;
 /**
  * Get the current clock time in seconds (onSchedule time)
  * @name getClockTime
@@ -41,11 +43,11 @@ export function getClockTime() {
   return clockTime();
 }
 
-export function setClockTime(func) {
+export function setClockTime(func: () => number) {
   clockTime = func;
 }
 
-export function setCpsFunc(func) {
+export function setCpsFunc(func: () => number) {
   cpsFunc = func;
 }
 
@@ -59,7 +61,7 @@ export function getCps() {
   return cpsFunc?.();
 }
 
-export function setPattern(pat) {
+export function setPattern(pat: Pattern) {
   pattern = pat;
 }
 
@@ -67,7 +69,7 @@ export function getPattern() {
   return pattern;
 }
 
-export function setScheduleFunc(func) {
+export function setScheduleFunc(func: any) {
   scheduleFunc = func;
 }
 
@@ -75,7 +77,7 @@ export function getScheduleFunc() {
   return scheduleFunc;
 }
 
-export function setIsStarted(val) {
+export function setIsStarted(val: any) {
   isStarted = !!val;
 }
 

@@ -27,7 +27,7 @@ import {
 import drawLine from './drawLine.mjs';
 import { errorLogger, logger } from './logger.mjs';
 import { strudelScope } from './evaluate.mjs';
-import { getClockTime } from './schedulerState.mjs';
+import { getClockTime } from './schedulerState.mts';
 
 let stringParser;
 
