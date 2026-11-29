@@ -402,7 +402,7 @@
     "perlinWith",
     "degradeByWith"
   ],
-  "/packages/core/speak.mjs": [
+  "/packages/core/speak.mts": [
     "speak"
   ],
   "/packages/core/evaluate.mjs": [
