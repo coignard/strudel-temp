@@ -7,7 +7,7 @@ This program is free software: you can redistribute it and/or modify it under th
 import TimeSpan from './timespan.mts';
 import Fraction, { isFraction, lcm } from './fraction.mjs';
 import Hap from './hap.mts';
-import State from './state.mjs';
+import State from './state.mts';
 import { unionWithObj } from './value.mjs';
 
 import {

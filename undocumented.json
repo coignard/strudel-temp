@@ -88,7 +88,7 @@
   "/packages/core/hap.mts": [
     "Hap"
   ],
-  "/packages/core/state.mjs": [
+  "/packages/core/state.mts": [
     "State"
   ],
   "/packages/core/logger.mjs": [
