@@ -3008,7 +3008,7 @@ export const { midimetaNum } = registerControl('midimetaNum');
  *
  * @name midimetaVal
  * @tags export, midi
- * @param {number | String | Array | Pattern}  MIDI META value
+ * @param {number | string | Array | Pattern}  MIDI META value
  */
 export const { midimetaVal } = registerControl('midimetaVal');
 /**
@@ -3040,7 +3040,7 @@ export const { midimetaVal } = registerControl('midimetaVal');
  * @name midimeta
  * @tags export, midi
  * @param {number | Pattern}  MIDI META number (0-127)
- * @param {number | String | Array | Pattern}  MIDI META value
+ * @param {number | string | Array | Pattern}  MIDI META value
  * @example
  * $: "4:2:24:8".midimetaVal().midimetaNum(0x58).filterWhen((t) => t < 1)
  * @example
