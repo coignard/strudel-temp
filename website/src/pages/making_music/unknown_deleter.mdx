@@ -1,0 +1,67 @@
+---
+title: Making Music with Strudel unknown_deleter
+layout: ../../layouts/MainLayout.astro
+---
+
+import { MiniRepl } from '@src/docs/MiniRepl';
+
+# About myself
+
+I'm using Strudel to make sounds since youtube video by Switch Angel has reignited my interest in making music in late 2025. I like to jam with other people, but also do short from scratch sessions on my own.
+
+## My inspirations
+
+I enjoy listening to a bunch of different genres, including ambient, breakcore, drum and bass as well as more dub-related sounds and instrumental hip hop. There are other genres I like to listen to, but which have less influence in my strudel sketches. Jamming with and as pastagang did leave an impression on me too.
+
+# Harmonies and Melodies
+
+A lot of my tracks use the following chord progression:
+
+<MiniRepl client:visible tune={`chord("<Am G>").voicing()`} />
+
+which I often pair with `note("<a2 g2>")` as a bass. Sometimes I expand these chord progressions with other chords which are close to Am in the circle of fifths (https://en.wikipedia.org/wiki/Circle_of_fifths). 
+
+I like to break a chord into single notes using `arp` and make melodies out of the chords. In particular when I use chords like `Am9` or `E7`  which have more than 3 different notes, this can create some interesting melodies.
+
+I mostly remember harmonies in relation to a minor (or C major) and use e.g. `.trans(-3)` to transpose into a different harmony if I want to.
+
+# Rhythms and patterns
+
+I'm usually treating a cycle like a bar in 4/4, so at the start of the cycle there's a kick drum, at the start of the second (and maybe the 4th) quarter, there's a clap or a snare drum.
+
+The base of the rhythm in some of my tracks is `s("bd sd [- bd] sd")` in a lot of my tracks - a pattern also present in drum and bass music. 
+
+Often, I use euclidean patterns either for the high hats with `s("hh(5,8)")` or even to make a snare more intense `s("- sd - sd(<1 3>,4,2)")` every other cycle.
+
+For melodic and harmonic instruments, I often use `.struct("x@3 x")` or sped-up versions of that.
+
+# Samples, drum banks and instruments
+
+I find myself often using general midi instruments like `gm_epiano1` (with different sample numbers) as well as a `s("saw")` (usually with a lowpass filter to make it less abrasive.
+
+For drum banks, I'm still exploring the different banks. Some of the sounds I like to use are `TR808_bd:1`, `mc303_bd:3` and `mc303_bd:3` as well as the banks `dmx` and `ry30` in general.
+
+Samples of drum breaks are also a good source of giving some instant groove to a track, and they can be chopped apart with `slice`, I'm not the first one to do that to the Amen break.
+
+# Often used Effects
+
+I often put a low pass on synths like `saw` and `sqr`. Using the low pass attack can give this different timbres. Putting `delay(.4)` on the snare drum is something often done in dub-related genres, which I do quite often.
+
+# Arrangement and dynamics of a track
+
+To introduce dynamics within a track, often, I use e.g. `mask("<0 1>/4")` to have some patterns only play some of the time. Since my practice involves livecoding performances, I can also mute a pattern with `_$:` or even delete it. Filters, in particular globally lowering the value of `all( x=> x.lpf(15000))` gradually to `lpf(50)` creates interesting dynamics.
+
+# Example track or performance:
+
+<MiniRepl client:visible tune={`$: "<Am G>".chord().voicing().s("gm_epiano1:4").dec(.2).delay(.2).mask("<0 0 1 1 1 1>/2")
+
+$: s("bd - [- <bd ->] -").bank("mc303")
+
+$: s("sd").delay(.5).bank("TR808").n(1).lpf(3000).struct("- x - x(<0!7 3>,4,2) ")
+.lastOf(8, x => x.delay("0@7 .3"))
+
+$: s("hh(5,8)").bank("dmx").gain(.2).mask("<0 1>/8")
+
+$: note("<a1 g1>").s("saw").lpf(400).struct("[x@3 <x ->] <[x x] [x@3 x]>").lpe(3)
+.mask("<0 0 1 1 1 1 1 1>")
+`} />

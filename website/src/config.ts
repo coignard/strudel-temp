@@ -111,6 +111,11 @@ export const SIDEBAR: Sidebar = {
       { text: 'Pattern Alignment', link: 'technical-manual/alignment' },
       { text: 'Strudel vs Tidal', link: 'learn/strudel-vs-tidal' },
     ],
+    'Making Music with Strudel': [
+{ text : 'Introduction', link: 'making_music/intro'},
+{ text : 'todepond', link: 'making_music/todepond'},
+{ text : 'unknown_deleter', link: 'making_music/unknown_deleter'}
+],
     Development: [
       { text: 'Strudel in your Project', link: 'technical-manual/project-start' },
       { text: 'Packages', link: 'technical-manual/packages' },
