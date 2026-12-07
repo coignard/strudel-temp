@@ -184,9 +184,14 @@ export function registerWaveTable(key, tables, params) {
 
 /**
  * Loads a collection of wavetables to use with `s`
- *
+ * @global
+ * @param {string} url
+ * @param {*} frameLen
+ * @param {string} json
+ * @param {object} options
  * @name tables
  * @tags wavetable
+ * @returns {void}
  */
 export const tables = async (url, frameLen, json, options = {}) => {
   if (json !== undefined) return _processTables(json, url, frameLen);
