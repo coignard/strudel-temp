@@ -102,7 +102,10 @@ export function useReplContext() {
           clearHydra();
         }
       },
-      beforeEval: () => audioReady,
+      beforeEval: ({ code }) => {
+        setVersionDefaultsFrom(code);
+        return audioReady;
+      },
       afterEval: (all) => {
         const { code } = all;
         //post to iframe parent (like Udels) if it exists...
@@ -116,7 +119,6 @@ export function useReplContext() {
         }
         setDocumentTitle(code);
         const viewingPatternData = getViewingPatternData();
-        setVersionDefaultsFrom(code);
         const data = { ...viewingPatternData, code };
         let id = data.id;
         const isExamplePattern = viewingPatternData.collection !== userPattern.collection;
