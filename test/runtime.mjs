@@ -97,8 +97,10 @@ const toneHelpersMocked = {
   '_pitchwheel',
   '_pianoroll',
   '_spectrum',
+  '_print',
   'markcss',
   'p',
+  'dough',
 ].forEach((mock) => {
   strudel.Pattern.prototype[mock] = function () {
     return this;
@@ -176,14 +178,15 @@ evalScope(
     preload,
     setcps: id,
     setcpm: id,
+    initDough: id,
     Clock: {}, // whatever
   },
 );
 
 // TBD: use transpiler to support labeled statements
-export const queryCode = async (code, cycles = 1) => {
+export const queryCode = async (code, cycles = 1, propagateExceptions = false) => {
   const { pattern } = await evaluate(code);
-  const haps = pattern.sortHapsByPart().queryArc(0, cycles);
+  const haps = pattern.sortHapsByPart().queryArc(0, cycles, { propagateExceptions });
   return haps.map((h) => h.show(true));
 };
 
