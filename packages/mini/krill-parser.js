@@ -292,7 +292,7 @@ function peg$parse(input, options) {
   var peg$f4 = function(s) { return s };
   var peg$f5 = function(s, stepsPerCycle) { s.arguments_.stepsPerCycle = stepsPerCycle ; return s; };
   var peg$f6 = function(a) { return a };
-  var peg$f7 = function(s) { s.arguments_.alignment = 'polymeter_slowcat'; return s; };
+  var peg$f7 = function(s) { if (s.arguments_ && s.arguments_.alignment === 'polymeter') { s.arguments_.alignment = 'polymeter_slowcat'; } return s; };
   var peg$f8 = function(a) { return x => x.options_['weight'] = (x.options_['weight'] ?? 1) + (a ?? 2) - 1 };
   var peg$f9 = function(a) { return x => {// A bit fiddly, to support both x!4 and x!!! as equivalent..
                  const reps = (x.options_['reps'] ?? 1) + (a ?? 2) - 1;
@@ -319,7 +319,7 @@ function peg$parse(input, options) {
   var peg$f19 = function(tail) { return { alignment: 'rand', list: tail, seed: seed++ }; };
   var peg$f20 = function(tail) { return { alignment: 'feet', list: tail, seed: seed++ }; };
   var peg$f21 = function(head, tail) {if (tail && tail.list.length > 0) { return new PatternStub([head, ...tail.list], tail.alignment, tail.seed); } else { return head; } };
-  var peg$f22 = function(head, tail) { return new PatternStub(tail ? [head, ...tail.list] : [head], 'polymeter'); };
+  var peg$f22 = function(head, tail) { return new PatternStub(tail ? [head, ...tail.list] : [head], tail ? tail.alignment : 'polymeter', tail && tail.seed); };
   var peg$f23 = function(sc) { return sc; };
   var peg$f24 = function(s) { return { name: "struct", args: { mini:s }}};
   var peg$f25 = function(s) { return { name: "target", args : { name:s}}};
@@ -1636,6 +1636,12 @@ function peg$parse(input, options) {
     s1 = peg$parsesequence();
     if (s1 !== peg$FAILED) {
       s2 = peg$parsestack_tail();
+      if (s2 === peg$FAILED) {
+        s2 = peg$parsechoose_tail();
+        if (s2 === peg$FAILED) {
+          s2 = peg$parsedot_tail();
+        }
+      }
       if (s2 === peg$FAILED) {
         s2 = null;
       }

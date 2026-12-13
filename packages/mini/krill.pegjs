@@ -122,7 +122,7 @@ polymeter_steps = "%"a:slice
 // define a step-per-cycle timeline e.g <1 3 [3 5]>. We simply defer to a sequence and
 // change the alignment to slowcat
 slow_sequence = ws "<" ws s:polymeter_stack ws ">" ws
- { s.arguments_.alignment = 'polymeter_slowcat'; return s; }
+ { if (s.arguments_ && s.arguments_.alignment === 'polymeter') { s.arguments_.alignment = 'polymeter_slowcat'; } return s; }
 
 // a slice is either a single step or a sub cycle
 slice = step / sub_cycle / polymeter / slow_sequence
@@ -193,8 +193,8 @@ dot_tail = tail:(dot @sequence)+
 stack_or_choose = head:sequence tail:(stack_tail / choose_tail / dot_tail)?
   {if (tail && tail.list.length > 0) { return new PatternStub([head, ...tail.list], tail.alignment, tail.seed); } else { return head; } }
 
-polymeter_stack = head:sequence tail:stack_tail?
-  { return new PatternStub(tail ? [head, ...tail.list] : [head], 'polymeter'); }
+polymeter_stack = head:sequence tail:(stack_tail / choose_tail / dot_tail)?
+  { return new PatternStub(tail ? [head, ...tail.list] : [head], tail ? tail.alignment : 'polymeter', tail && tail.seed); }
 
 
 // Mini-notation innards ends
