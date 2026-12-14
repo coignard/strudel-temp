@@ -58,9 +58,36 @@ export function setMultiChannelOrbits(bool) {
 
 export const soundMap = map();
 
-export function registerSound(key, onTrigger, data = {}) {
+// preload(value), optional: starts loading what the sound needs to play value (samples, soundfont zones)
+// without playing it, and returns a promise; see preloadSound
+export function registerSound(key, onTrigger, data = {}, preload) {
   key = key.toLowerCase().replace(/\s+/g, '_');
-  soundMap.setKey(key, { onTrigger, data });
+  soundMap.setKey(key, { onTrigger, data, preload });
+}
+
+// Starts loading the sound a hap value will play, so it is ready when the note is due. Resolves when
+// loaded; never rejects (a sound that fails to load reports its error when it is played).
+export function preloadSound(value) {
+  if (typeof value !== 'object' || value === null) {
+    return Promise.resolve();
+  }
+  // the same lookup superdough does when playing, without changing value
+  let { s = getDefaultValue('s'), bank } = value;
+  if (typeof s !== 'string') {
+    return Promise.resolve();
+  }
+  if (bank) {
+    s = `${bank}_${s}`;
+  }
+  const preload = soundMap.get()[s.toLowerCase()]?.preload;
+  if (!preload) {
+    return Promise.resolve();
+  }
+  try {
+    return Promise.resolve(preload({ ...value, s })).catch(() => {});
+  } catch {
+    return Promise.resolve();
+  }
 }
 
 const chainEffects = {};

@@ -19,6 +19,9 @@ export class Cyclist {
     setInterval,
     clearInterval,
     beforeStart,
+    onPreload,
+    preloadSeconds = 2,
+    maxPreloadWait = 3,
   }) {
     if (onTrigger) {
       throw new Error(
@@ -40,6 +43,14 @@ export class Cyclist {
     this.getTime = getTime; // get absolute time
     this.onToggle = onToggle;
     this.latency = latency; // fixed trigger time offset
+    // onPreload(hap) starts loading what a hap needs (samples, soundfonts) and returns a promise.
+    // The scheduler calls it preloadSeconds ahead of playback, so a sound used for the first time is
+    // ready when its note is due instead of being dropped while it loads.
+    this.onPreload = onPreload;
+    this.preloadSeconds = preloadSeconds;
+    this.maxPreloadWait = maxPreloadWait; // seconds start / setPattern wait at most for the first sounds
+    this.preloadedUntil = 0; // cycle up to which haps have been handed to onPreload
+    this.patternVersion = 0; // tells an older setPattern that a newer one has replaced it
     this.clock = createClock(
       getTime,
       // called slightly before each cycle
@@ -138,6 +149,13 @@ export class Cyclist {
               }
             }
           } while (cpsChanged);
+
+          // keep loading the sounds of the next preloadSeconds
+          const ahead = this.lastEnd + this.preloadSeconds * this.cps;
+          if (this.onPreload && ahead > this.preloadedUntil) {
+            this.preload(this.pattern, Math.max(this.preloadedUntil, this.lastEnd), ahead);
+            this.preloadedUntil = ahead;
+          }
         } catch (e) {
           errorLogger(e);
           onError?.(e);
@@ -161,16 +179,45 @@ export class Cyclist {
     this.started = v;
     this.onToggle?.(v);
   }
+  // hands the haps starting in [from, to) to onPreload; returns their promises
+  preload(pattern, from, to) {
+    if (!this.onPreload || !pattern || !(to > from)) {
+      return [];
+    }
+    try {
+      return pattern
+        .queryArc(from, to, { _cps: this.cps, cyclist: 'cyclist' })
+        .filter((hap) => hap.hasOnset())
+        .map((hap) => this.onPreload(hap));
+    } catch (e) {
+      errorLogger(e);
+      return [];
+    }
+  }
+  // loads the sounds of the first preloadSeconds of pattern from cycle `from`, waiting maxPreloadWait at most
+  async warmUp(pattern, from) {
+    const to = from + this.preloadSeconds * this.cps;
+    const loading = this.preload(pattern, from, to);
+    if (loading.length) {
+      let timer;
+      const timeout = new Promise((resolve) => (timer = setTimeout(resolve, this.maxPreloadWait * 1000)));
+      await Promise.race([Promise.allSettled(loading), timeout]);
+      clearTimeout(timer);
+    }
+    return to;
+  }
   async start() {
     await this.beforeStart?.();
+    if (!this.pattern) {
+      throw new Error('Scheduler: no pattern set! call .setPattern first.');
+    }
+    // a fresh run: load the opening sounds first, so its first notes are not dropped while they load
+    this.preloadedUntil = await this.warmUp(this.pattern, this.lastEnd);
     this.checkpoint = {
       cycles: 0,
       seconds: 0,
     };
     this.num_ticks_since_checkpoint = 0;
-    if (!this.pattern) {
-      throw new Error('Scheduler: no pattern set! call .setPattern first.');
-    }
     logger('[cyclist] start');
     this.clock.start();
     this.setStarted(true);
@@ -187,6 +234,18 @@ export class Cyclist {
     this.setStarted(false);
   }
   async setPattern(pat, autostart = false) {
+    const version = ++this.patternVersion;
+    if (this.started && this.onPreload) {
+      // An update while playing: the old pattern keeps playing while the new one's opening sounds
+      // load, then the new one takes over, so its first notes are not dropped while they load.
+      const preloadedUntil = await this.warmUp(pat, this.lastEnd);
+      if (version !== this.patternVersion) {
+        return; // a newer pattern was set while this one was loading
+      }
+      this.preloadedUntil = preloadedUntil;
+    } else {
+      this.preloadedUntil = 0; // the next tick preloads ahead from where playback is
+    }
     this.pattern = pat;
     if (autostart && !this.started) {
       await this.start();
