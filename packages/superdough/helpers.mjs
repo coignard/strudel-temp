@@ -330,9 +330,20 @@ export function drywet(dry, wet, wetAmount = 0) {
       releaseAudioNode(wet_gain);
       // it is not the responsability of drywet
       // to call `releaseAudioNode` on
-      // the 2 external args dry and wet
-      dry.disconnect(dry_gain);
-      wet.disconnect(wet_gain);
+      // the 2 external args dry and wet.
+      // Either of them may have been released by its owner already
+      // (e.g. the noise source's own `ended` handler), and disconnecting
+      // a connection that no longer exists throws
+      for (const [source, gain] of [
+        [dry, dry_gain],
+        [wet, wet_gain],
+      ]) {
+        try {
+          source.disconnect(gain);
+        } catch (err) {
+          // already disconnected
+        }
+      }
     },
   };
 }
