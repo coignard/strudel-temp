@@ -31,7 +31,7 @@ const _ensureListPattern = (list) => {
 };
 
 /**
- * Scale the magnitude of the harmonics of one of the core synths ('sine', 'tri', 'saw', ..)
+ * Scale the magnitude of the harmonics of one of the core synths ('sine', 'tri', 'saw', ..) or try to recreate any sound using sine waves
  *
  * Can also be used to create a new synth via `s('user').partials(...)`
  *
@@ -46,15 +46,21 @@ const _ensureListPattern = (list) => {
  * @example
  * s("saw").seg(8).n(irand(12)).scale("G#:minor")
  *   .partials(binaryL(irand(256).add("1")))
+ * @example
+ * s("gm_pad_warm").seg(8).n(irand(4)).scale("F:minor")
+ *   .partials(new Array(64).fill(1))
  */
 Pattern.prototype.partials = function (list) {
   return this.withValue((v) => (l) => ({ ...v, partials: l })).appLeft(_ensureListPattern(list));
 };
 
 /**
- * Set the base frequency that will be used by {@link Pattern#partials} to reconstruct the audio signal coming in.
+ * Set the base frequency that will be used by {@link Pattern#partials} to reconstruct the audio signal coming in
+ * 
+ * Accepts midi notes like `c3` or `69`
  * 
  * @name partialsBase
+ * @param {Pattern} note The midi note to set the base frequency to
  * @returns {Pattern}
  * @memberof Pattern.prototype
  * @tags superdough

@@ -886,7 +886,7 @@ export const superdough = async (value, t, hapDuration, cps = 0.5, cycle = 0.5) 
     ) {
       let freq = midiToFreq(valueToMidi(value, 36));
       if (value.partialsBase !== undefined) {
-        freq = midiToFreq(note2midi(value.partialsBase));
+        freq = midiToFreq(typeof value.partialsBase == 'number' ? value.partialsBase : note2midi(value.partialsBase));
       }
       const partialsNode = getWorklet(ac, 'partials-processor', { frequency: freq });
       partialsNode.port.postMessage({ partials: value.partials });

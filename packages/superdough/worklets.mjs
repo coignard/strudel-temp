@@ -1565,6 +1565,7 @@ class PartialsProcessor extends AudioWorkletProcessor {
     this.prevMagnitudes = new Array(blockSize).fill(0);
     this.magnitudes = new Array(blockSize).fill(0);
     this.empty = new Float32Array(128);
+    this.partials = [];
 
     this.port.onmessage = event => {
       for (let prop of Object.getOwnPropertyNames(event.data)) {
@@ -1580,7 +1581,17 @@ class PartialsProcessor extends AudioWorkletProcessor {
     for (let i = 0; i < this.blockSize; i++) {
       input[i] *= this.hannWindow[i];
     }
-    return input;
+  }
+
+  // maybe use this? idk
+  getMagnitude(freq, time) {
+    let index = 2 * freq * blockSize * INVSR;
+    let i = ffloor(index), t = ffrac(index);
+    
+    const magnitude = this.magnitudes[i] + t * (this.magnitudes[i+1] - this.magnitudes[i]),
+      prevMagnitude = this.prevMagnitudes[i] + t * (this.prevMagnitudes[i+1] - this.prevMagnitudes[i]);
+    // interpolate between two magnitudes to prevent clicking
+    return prevMagnitude + time * (magnitude - prevMagnitude);
   }
 
   process(inputs, outputs, params) {
@@ -1590,8 +1601,7 @@ class PartialsProcessor extends AudioWorkletProcessor {
     let inChannel = inChannels[0];
     this.applyHannWindow(inChannel);
     this.fft.realTransform(this.fftOutputBuffer, inChannel);
-    // this.fft.completeSpectrum(this.fftOutputBuffer);
-
+    
     for (let j = 1; j < 128; j++) {
       this.prevMagnitudes[j] = this.magnitudes[j];
       const real = this.fftOutputBuffer[2*j],
@@ -1603,13 +1613,11 @@ class PartialsProcessor extends AudioWorkletProcessor {
     for (let i = 0; i < this.blockSize; i++) {
       let t = INVSR * (currentFrame + i);
       for (let c = 0; c < outChannels.length; c++) {
-        // outChannels[c][i] = .1 * Math.hypot(this.fftOutputBuffer[2*i], this.fftOutputBuffer[2*i+1]);
         for (let j = 1; j < 32; j++) {
-          const magnitude = this.magnitudes[j];
-          // interpolate between two magnitudes to prevent clicking
-          let mag = this.prevMagnitudes[j] + (i / 128) * (magnitude - this.prevMagnitudes[j]);
-          let partialAmp = this.partials[j] ?? 0;
-          outChannels[c][i] += .03 * mag * partialAmp * Math.sin(TWO_PI * t * (j + 1) * params.frequency[0]);
+          const magnitude = this.magnitudes[j], prevMagnitude = this.prevMagnitudes[j];
+          let mag = prevMagnitude + i / 128 * (magnitude - prevMagnitude);
+          let partialAmp = j < this.partials.length ? this.partials[j] : 0;
+          outChannels[c][i] += 0.03 * mag * partialAmp * Math.sin(TWO_PI * t * (j + 1) * params.frequency[0]);
         }
       }
     }
