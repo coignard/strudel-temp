@@ -51,6 +51,18 @@ Pattern.prototype.partials = function (list) {
   return this.withValue((v) => (l) => ({ ...v, partials: l })).appLeft(_ensureListPattern(list));
 };
 
+/**
+ * Set the base frequency that will be used by {@link Pattern#partials} to reconstruct the audio signal coming in.
+ * 
+ * @name partialsBase
+ * @returns {Pattern}
+ * @memberof Pattern.prototype
+ * @tags superdough
+ */
+Pattern.prototype.partialsBase = function (pat) {
+  return this.withValue((v) => (vPat) => ({ ...v, partialsBase: vPat })).appLeft(pat);
+}
+
 // Also create a top-level function
 export const partials = (list) => {
   return _ensureListPattern(list).as('partials');

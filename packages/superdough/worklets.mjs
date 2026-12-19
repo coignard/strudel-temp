@@ -1548,3 +1548,73 @@ class TransientProcessor extends AudioWorkletProcessor {
 }
 
 registerProcessor('transient-processor', TransientProcessor);
+
+class PartialsProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [{ name: 'frequency', defaultValue: 440 }];
+  }
+
+  constructor() {
+    super();
+    
+    this.blockSize = blockSize;
+    this.fft = new FFT(blockSize);
+    this.fftOutputBuffer = this.fft.createComplexArray();
+    this.hannWindow = genHannWindow(blockSize);
+    // previous magnitudes to interpolate amplitudes
+    this.prevMagnitudes = new Array(blockSize).fill(0);
+    this.magnitudes = new Array(blockSize).fill(0);
+    this.empty = new Float32Array(128);
+
+    this.port.onmessage = event => {
+      for (let prop of Object.getOwnPropertyNames(event.data)) {
+        if (event.data[prop]) {
+          this[prop] = event.data[prop];
+        }
+      }
+    };
+  }
+
+  // apply hann window before fft is applied
+  applyHannWindow(input) {
+    for (let i = 0; i < this.blockSize; i++) {
+      input[i] *= this.hannWindow[i];
+    }
+    return input;
+  }
+
+  process(inputs, outputs, params) {
+    const inChannels = inputs[0];
+    const outChannels = outputs[0];
+
+    let inChannel = inChannels[0];
+    this.applyHannWindow(inChannel);
+    this.fft.realTransform(this.fftOutputBuffer, inChannel);
+    // this.fft.completeSpectrum(this.fftOutputBuffer);
+
+    for (let j = 1; j < 128; j++) {
+      this.prevMagnitudes[j] = this.magnitudes[j];
+      const real = this.fftOutputBuffer[2*j],
+        imag = this.fftOutputBuffer[2*j+1];
+      const magnitude = Math.hypot(real, imag);
+      this.magnitudes[j] = magnitude;
+    }
+
+    for (let i = 0; i < this.blockSize; i++) {
+      let t = INVSR * (currentFrame + i);
+      for (let c = 0; c < outChannels.length; c++) {
+        // outChannels[c][i] = .1 * Math.hypot(this.fftOutputBuffer[2*i], this.fftOutputBuffer[2*i+1]);
+        for (let j = 1; j < 32; j++) {
+          const magnitude = this.magnitudes[j];
+          // interpolate between two magnitudes to prevent clicking
+          let mag = this.prevMagnitudes[j] + (i / 128) * (magnitude - this.prevMagnitudes[j]);
+          let partialAmp = this.partials[j] ?? 0;
+          outChannels[c][i] += .03 * mag * partialAmp * Math.sin(TWO_PI * t * (j + 1) * params.frequency[0]);
+        }
+      }
+    }
+    return true;
+  }
+}
+
+registerProcessor('partials-processor', PartialsProcessor);

@@ -7,7 +7,7 @@ This program is free software: you can redistribute it and/or modify it under th
 import './feedbackdelay.mjs';
 import './reverb.mjs';
 import './vowel.mjs';
-import { clamp, nanFallback, _mod, cycleToSeconds, pickAndRename } from './util.mjs';
+import { clamp, nanFallback, _mod, cycleToSeconds, pickAndRename, midiToFreq, valueToMidi } from './util.mjs';
 import workletsUrl from './worklets.mjs?audioworklet';
 import { getNodeFromPool, isPoolable, releaseNodeToPool } from './nodePools.mjs';
 import {
@@ -28,6 +28,8 @@ import { getSampleBufferSource, loadBuffer } from './sampler.mjs';
 import { getAudioContext } from './audioContext.mjs';
 import { SuperdoughAudioController } from './superdoughoutput.mjs';
 import { resetSeenKeys } from './wavetable.mjs';
+import { note } from '@strudel/core';
+import { note2midi } from '@strudel/tonal/tonleiter.mjs';
 
 export const DEFAULT_MAX_POLYPHONY = 128;
 const DEFAULT_AUDIO_DEVICE_NAME = 'System Standard';
@@ -876,6 +878,20 @@ export const superdough = async (value, t, hapDuration, cps = 0.5, cycle = 0.5) 
       fxNodes['phaser_lfo'] = [lfo];
       filterChain.forEach((f) => chain.connect(f));
       chain.audioNodes.push(lfo);
+    }
+    // partials (for unsupported sounds)
+    if (
+      fx.partials !== undefined &&
+      !["sine", "sin", "sawtooth", "saw", "square", "sqr", "tri", "triangle"].includes(s)
+    ) {
+      let freq = midiToFreq(valueToMidi(value, 36));
+      if (value.partialsBase !== undefined) {
+        freq = midiToFreq(note2midi(value.partialsBase));
+      }
+      const partialsNode = getWorklet(ac, 'partials-processor', { frequency: freq });
+      partialsNode.port.postMessage({ partials: value.partials });
+      fxNodes['partials'] = [partialsNode];
+      chain.connect(partialsNode);
     }
     // delay
     if (key !== 'main' && delay > 0 && delaytime > 0 && delayfeedback > 0) {
