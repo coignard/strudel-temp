@@ -28,7 +28,6 @@ import { getSampleBufferSource, loadBuffer } from './sampler.mjs';
 import { getAudioContext } from './audioContext.mjs';
 import { SuperdoughAudioController } from './superdoughoutput.mjs';
 import { resetSeenKeys } from './wavetable.mjs';
-import { note } from '@strudel/core';
 import { note2midi } from '@strudel/tonal/tonleiter.mjs';
 
 export const DEFAULT_MAX_POLYPHONY = 128;

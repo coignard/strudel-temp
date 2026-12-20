@@ -1602,21 +1602,21 @@ class PartialsProcessor extends AudioWorkletProcessor {
     this.applyHannWindow(inChannel);
     this.fft.realTransform(this.fftOutputBuffer, inChannel);
     
-    for (let j = 1; j < 128; j++) {
-      this.prevMagnitudes[j] = this.magnitudes[j];
-      const real = this.fftOutputBuffer[2*j],
-        imag = this.fftOutputBuffer[2*j+1];
+    for (let i = 1; i < 128; i++) {
+      this.prevMagnitudes[i] = this.magnitudes[i];
+      const real = this.fftOutputBuffer[2*i],
+        imag = this.fftOutputBuffer[2*i+1];
       const magnitude = Math.hypot(real, imag);
-      this.magnitudes[j] = magnitude;
+      this.magnitudes[i] = magnitude;
     }
 
     for (let i = 0; i < this.blockSize; i++) {
       let t = INVSR * (currentFrame + i);
       for (let c = 0; c < outChannels.length; c++) {
-        for (let j = 1; j < 32; j++) {
+        for (let j = 1; j < this.partials.length; j++) {
           const magnitude = this.magnitudes[j], prevMagnitude = this.prevMagnitudes[j];
           let mag = prevMagnitude + i / 128 * (magnitude - prevMagnitude);
-          let partialAmp = j < this.partials.length ? this.partials[j] : 0;
+          let partialAmp = this.partials[j];
           outChannels[c][i] += 0.03 * mag * partialAmp * Math.sin(TWO_PI * t * (j + 1) * params.frequency[0]);
         }
       }
