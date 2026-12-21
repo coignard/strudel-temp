@@ -65,8 +65,8 @@ Pattern.prototype.partials = function (list) {
  * @memberof Pattern.prototype
  * @tags superdough
  */
-Pattern.prototype.partialsBase = function (pat) {
-  return this.withValue((v) => (vPat) => ({ ...v, partialsBase: vPat })).appLeft(pat);
+Pattern.prototype.partialsBase = function (note) {
+  return this.withValue((v) => (vPat) => ({ ...v, partialsBase: vPat })).appLeft(note);
 }
 
 // Also create a top-level function

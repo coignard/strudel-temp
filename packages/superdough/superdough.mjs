@@ -28,7 +28,7 @@ import { getSampleBufferSource, loadBuffer } from './sampler.mjs';
 import { getAudioContext } from './audioContext.mjs';
 import { SuperdoughAudioController } from './superdoughoutput.mjs';
 import { resetSeenKeys } from './wavetable.mjs';
-import { note2midi } from '@strudel/tonal/tonleiter.mjs';
+import { noteToMidi } from '../pattern/util.mjs';
 
 export const DEFAULT_MAX_POLYPHONY = 128;
 const DEFAULT_AUDIO_DEVICE_NAME = 'System Standard';
@@ -885,7 +885,7 @@ export const superdough = async (value, t, hapDuration, cps = 0.5, cycle = 0.5) 
     ) {
       let freq = midiToFreq(valueToMidi(value, 36));
       if (value.partialsBase !== undefined) {
-        freq = midiToFreq(typeof value.partialsBase == 'number' ? value.partialsBase : note2midi(value.partialsBase));
+        freq = midiToFreq(typeof value.partialsBase == 'number' ? value.partialsBase : noteToMidi(value.partialsBase));
       }
       const partialsNode = getWorklet(ac, 'partials-processor', { frequency: freq });
       partialsNode.port.postMessage({ partials: value.partials });
