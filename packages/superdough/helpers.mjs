@@ -4,7 +4,7 @@ import { getNoiseBuffer } from './noise.mjs';
 import { getNodeFromPool } from './nodePools.mjs';
 import { clamp, nanFallback, midiToFreq, noteToMidi } from './util.mjs';
 
-export const noises = ['pink', 'white', 'brown', 'crackle'];
+export const noises = ['pink', 'blue', 'white', 'brown', 'crackle'];
 
 export function gainNode(value, audioContext = getAudioContext()) {
   const node = audioContext.createGain();
@@ -42,13 +42,22 @@ const getSlope = (y1, y2, x1, x2) => {
   return (y2 - y1) / (x2 - x1);
 };
 
+export function resetWorkletParameters(node, params = {}) {
+  const _params = { ...params };
+  for (const [key, param] of node.parameters) {
+    param.value = _params[key] ?? param.defaultValue;
+    delete _params[key];
+  }
+  // Internal consistency check during development.
+  // Should never throw during normal runtime, because params are not directly set by end-users.
+  for (const key of Object.keys(_params)) {
+    throw new Error(`Unknown parameter: ${key}`);
+  }
+}
+
 export function getWorklet(ac, processor, params, config) {
   const node = new AudioWorkletNode(ac, processor, config);
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined) {
-      node.parameters.get(key).value = value;
-    }
-  });
+  resetWorkletParameters(node, params);
   return node;
 }
 
@@ -376,6 +385,7 @@ export function getVibratoOscillator(param, value, t) {
     vibratoOscillator.start(t);
     return { stop: (t) => vibratoOscillator.stop(t), nodes: { vib: [vibratoOscillator], vib_gain: [gain] } };
   }
+  return undefined;
 }
 
 export function scheduleAtTime(callback, targetTime, audioContext = getAudioContext()) {

@@ -9,7 +9,7 @@ import Fraction, { lcm } from './fraction.mjs';
 import Hap from './hap.mjs';
 import State from './state.mjs';
 
-import { removeUndefineds, flatten, id, parseNumeral, stringifyValues } from './util.mjs';
+import { removeUndefineds, id, parseNumeral, stringifyValues } from './util.mjs';
 import drawLine from './drawLine.mjs';
 import { errorLogger, logger } from './logger.mjs';
 
@@ -130,9 +130,7 @@ export class Pattern {
           hap_val.combineContext(hap_func),
         );
       };
-      return flatten(
-        hap_funcs.map((hap_func) => removeUndefineds(hap_vals.map((hap_val) => apply(hap_func, hap_val)))),
-      );
+      return hap_funcs.flatMap((hap_func) => removeUndefineds(hap_vals.map((hap_val) => apply(hap_func, hap_val))));
     };
     return new Pattern(query);
   }
@@ -239,21 +237,18 @@ export class Pattern {
     const pat_val = this;
     const query = function (state) {
       const withWhole = function (a, b) {
-        return new Hap(
-          choose_whole(a.whole, b.whole),
-          b.part,
-          b.value,
-          Object.assign({}, a.context, b.context, {
-            locations: (a.context.locations || []).concat(b.context.locations || []),
-          }),
-        );
+        return new Hap(choose_whole(a.whole, b.whole), b.part, b.value, {
+          ...a.context,
+          ...b.context,
+          locations: (a.context.locations || []).concat(b.context.locations || []),
+        });
       };
       const match = function (a) {
         return func(a.value)
           .query(state.setSpan(a.part))
           .map((b) => withWhole(a, b));
       };
-      return flatten(pat_val.query(state).map((a) => match(a)));
+      return pat_val.query(state).flatMap((a) => match(a));
     };
     return new Pattern(query);
   }
@@ -303,7 +298,7 @@ export class Pattern {
           // drop continuous haps from the outer pattern.
           .discreteOnly()
           .query(state)
-          .map((outer_hap) => {
+          .flatMap((outer_hap) => {
             return (
               outer_hap.value
                 // reset = align the inner pattern cycle start to outer pattern haps
@@ -322,7 +317,6 @@ export class Pattern {
                 .filter((hap) => hap.part)
             );
           })
-          .flat()
       );
     });
   }
@@ -370,7 +364,7 @@ export class Pattern {
         }
         return innerHaps.map((innerHap) => munge(outerHap, innerHap));
       }
-      const result = flatten(haps.map(flatHap));
+      const result = haps.flatMap(flatHap);
       // remove undefineds
       return result.filter((x) => x);
     }
@@ -434,7 +428,7 @@ export class Pattern {
   splitQueries() {
     const pat = this;
     const q = (state) => {
-      return flatten(state.span.spanCycles.map((subspan) => pat.query(state.setSpan(subspan))));
+      return state.span.spanCycles.flatMap((subspan) => pat.query(state.setSpan(subspan)));
     };
     return new Pattern(q);
   }
@@ -690,14 +684,14 @@ export class Pattern {
 
     return pat.withHaps((haps) => {
       const result = [];
-      for (var i = 0; i < haps.length; ++i) {
-        var searching = true;
-        var a = haps[i];
+      for (let i = 0; i < haps.length; ++i) {
+        let searching = true;
+        let a = haps[i];
         while (searching) {
           const a_value = JSON.stringify(haps[i].value);
-          var found = false;
+          let found = false;
 
-          for (var j = i + 1; j < haps.length; j++) {
+          for (let j = i + 1; j < haps.length; j++) {
             const b = haps[j];
 
             if (a.whole.equals(b.whole)) {
@@ -732,8 +726,8 @@ export class Pattern {
   }
 
   /**
-   * Queries the pattern for the first cycle, returning {@link Hap}s. Mainly of use when
-   * debugging a pattern.
+   * Queries the pattern for the first cycle, returning {@link Hap}s.
+   * Mainly of use when debugging a pattern.
    * @tags internals
    * @param {boolean} with_context - set to true, otherwise the context field
    * will be stripped from the resulting haps.
@@ -741,11 +735,24 @@ export class Pattern {
    * @noAutocomplete
    */
   firstCycle(with_context = false) {
-    var self = this;
+    return this.firstNCycles(1, with_context);
+  }
+  /**
+   * Queries the pattern for the first n cycles, returning {@link Hap}s.
+   * Mainly of use when debugging a pattern.
+   * @tags internals
+   * @param {number} n the number of cycles to query
+   * @param {boolean} with_context - set to true, otherwise the context field
+   * will be stripped from the resulting haps.
+   * @returns {Hap[]}
+   * @noAutocomplete
+   */
+  firstNCycles(n, with_context = false) {
+    let self = this;
     if (!with_context) {
       self = self.stripContext();
     }
-    return self.query(new State(new TimeSpan(Fraction(0), Fraction(1))));
+    return self.query(new State(new TimeSpan(Fraction(0), Fraction(n))));
   }
 
   /**

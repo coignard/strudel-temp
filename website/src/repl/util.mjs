@@ -7,9 +7,10 @@ import './Repl.css';
 import { createClient } from '@supabase/supabase-js';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { $featuredPatterns } from '@src/user_pattern_utils.mjs';
+import { code2hash, hash2code } from '@src/hashing.mjs';
 
 const { setVersionDefaults } = strudelWebaudio;
-const { code2hash, errorLogger, evalScope, hash2code, logger } = strudelCore;
+const { errorLogger, evalScope, logger } = strudelCore;
 
 // Create a single supabase client for interacting with your database
 export const supabase = createClient(
@@ -53,11 +54,13 @@ export async function initCode() {
             //console.log('load hash from database', hash);
             return data[0].code;
           }
+          return undefined;
         });
     }
   } catch (err) {
     console.warn('failed to decode', err);
   }
+  return undefined;
 }
 
 export const parseJSON = (json) => {
@@ -133,6 +136,7 @@ export function confirmAndReloadPage(onSuccess) {
         errorLogger(e);
       }
     }
+    return undefined;
   });
 }
 //RIP due to SPAM
@@ -173,7 +177,7 @@ export function confirmAndReloadPage(onSuccess) {
 
 export async function shareCode(codeToShare) {
   try {
-    const hash = '#' + code2hash(codeToShare);
+    const hash = '#' + (await code2hash(codeToShare));
     const shareUrl = window.location.origin + window.location.pathname + hash;
     if (isTauri()) {
       await writeText(shareUrl);
