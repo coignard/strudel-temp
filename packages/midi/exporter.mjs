@@ -143,8 +143,8 @@ export async function renderPatternMidi(
     buffersize += track.length;
   });
 
-  var midBuffer = new ArrayBuffer(buffersize);
-  var view = CursorDataView(midBuffer);
+  const midBuffer = new ArrayBuffer(buffersize);
+  const view = CursorDataView(midBuffer);
 
   view.setUint32(0x4d546864); // MThd
   view.setUint32(6); // length = 6
