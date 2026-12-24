@@ -38,7 +38,7 @@ const pitchesCache = new Map();
  *
  * @name edoScale
  * @param {string} scale Definition of EDO scale.
- * @returns Pattern
+ * @returns {Pattern}
  * @example
  * n("0 2 4 6 4 2").edoScale("C:LLsLLLs:2:1")
  * @example
@@ -109,6 +109,5 @@ export const edoScale = register(
       .outerJoin()
       .withHap((hap) => hap.setContext({ ...hap.context, scaleDefinition }));
   },
-  true,
-  true, // preserve tactus
+  { preserveSteps: true },
 );

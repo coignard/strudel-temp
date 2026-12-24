@@ -87,6 +87,32 @@ const getTargetParamsForControl = (control, nodes, subControl) => {
   return { targetParams: audioParams, paramName };
 };
 
+/**
+ * Create and connect an lfo
+ *
+ * @private
+ * @param {string} id
+ * @param {object} params
+ * @param {number} [params.rate=1]
+ * @param {number?} params.sync
+ * @param {number} params.cps
+ * @param {number} params.cycle
+ * @param {string} [params.control="lfo"]
+ * @param {string} params.subControl
+ * @param {string} [params.fxi="main"]
+ * @param {number} [params.depth=1]
+ * @param {number} params.depthabs
+ * @param {number} [params.retrig=0]
+ * @param {number | "tri" | "triangle" | "sine" | "ramp" | "saw" | "square"} params.shape
+ * @param {number} [params.begin=0]
+ * @param {number} [params.end=0]
+ * @param {number} [params.dcoffset=-0.5]
+ * @param {number} [params.skew=0.5]
+ * @param {number} [params.phaseoffset=0]
+ * @param {number} [params.curve=1]
+ * @param {{main: object}} nodeTracker a dictionary of audio nodes to connect to
+ * @returns {AudioWorkletNode}
+ */
 export const connectLFO = (id, params, nodeTracker) => {
   const {
     rate = 1,
@@ -102,7 +128,7 @@ export const connectLFO = (id, params, nodeTracker) => {
     ...filteredParams
   } = params;
   const { targetParams, paramName } = getTargetParamsForControl(control, nodeTracker[fxi], subControl);
-  if (!targetParams.length) return;
+  if (!targetParams.length) return undefined;
   let currentValue = targetParams[0].value;
   currentValue = currentValue === 0 ? 1 : currentValue;
   const { min, max } = getRangeForParam(paramName, currentValue);
@@ -124,7 +150,7 @@ export const connectLFO = (id, params, nodeTracker) => {
 export const connectEnvelope = (id, params, nodeTracker) => {
   const { control, subControl, acurve, dcurve, rcurve, depth = 1, depthabs, fxi = 'main', ...filteredParams } = params;
   const { targetParams, paramName } = getTargetParamsForControl(control, nodeTracker[fxi], subControl);
-  if (!targetParams.length) return;
+  if (!targetParams.length) return undefined;
   let currentValue = targetParams[0].value;
   currentValue = currentValue === 0 ? 1 : currentValue;
   const { min, max } = getRangeForParam(paramName, currentValue);

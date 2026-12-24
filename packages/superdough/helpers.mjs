@@ -4,7 +4,7 @@ import { getNoiseBuffer } from './noise.mjs';
 import { getNodeFromPool } from './nodePools.mjs';
 import { clamp, nanFallback, midiToFreq, noteToMidi } from './util.mjs';
 
-export const noises = ['pink', 'white', 'brown', 'crackle'];
+export const noises = ['pink', 'blue', 'white', 'brown', 'crackle'];
 
 export function gainNode(value, audioContext = getAudioContext()) {
   const node = audioContext.createGain();
@@ -42,13 +42,20 @@ const getSlope = (y1, y2, x1, x2) => {
   return (y2 - y1) / (x2 - x1);
 };
 
+export function resetWorkletParameters(node, params = {}) {
+  const _params = { ...params };
+  for (const [key, param] of node.parameters) {
+    param.value = _params[key] ?? param.defaultValue;
+    delete _params[key];
+  }
+  for (const key of Object.keys(_params)) {
+    logger(`[superdough] Unknown parameter: ${key}`, 'warning');
+  }
+}
+
 export function getWorklet(ac, processor, params, config) {
   const node = new AudioWorkletNode(ac, processor, config);
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined) {
-      node.parameters.get(key).value = value;
-    }
-  });
+  resetWorkletParameters(node, params);
   return node;
 }
 
@@ -124,6 +131,26 @@ export function getEnvelope(audioContext, properties = {}) {
   return getWorklet(audioContext, 'envelope-processor', properties);
 }
 
+/**
+ * Create an LFO node
+ *
+ * @private
+ * @param {AudioContext} audioContext
+ * @param {object} properties
+ * @param {number | "tri" | "triangle" | "sine" | "ramp" | "saw" | "square"} [properties.shape=0]
+ * @param {number} [properties.begin=0]
+ * @param {number} [properties.end=0]
+ * @param {number} properties.time
+ * @param {number} [properties.depth=1]
+ * @param {number} [properties.dcoffset=-0.5]
+ * @param {number} [properties.frequency=1]
+ * @param {number} [properties.skew=0.5]
+ * @param {number} [properties.phaseoffset=0]
+ * @param {number} [properties.curve=1]
+ * @param {number} properties.min
+ * @param {number} properties.max
+ * @returns {AudioWorkletNode}
+ */
 export function getLfo(audioContext, properties = {}) {
   const {
     shape = 0,
@@ -250,7 +277,7 @@ export function createFilter(context, start, end, params, cps, cycle) {
   } = params;
 
   let frequencyParam, filter;
-  if (model === 'ladder') {
+  if (model === 'ladder' && type === 'lowpass') {
     filter = getWorklet(context, 'ladder-processor', { frequency, q, drive });
     frequencyParam = filter.parameters.get('frequency');
   } else {
@@ -376,6 +403,7 @@ export function getVibratoOscillator(param, value, t) {
     vibratoOscillator.start(t);
     return { stop: (t) => vibratoOscillator.stop(t), nodes: { vib: [vibratoOscillator], vib_gain: [gain] } };
   }
+  return undefined;
 }
 
 export function scheduleAtTime(callback, targetTime, audioContext = getAudioContext()) {
@@ -442,7 +470,8 @@ export function applyFM(param, value, begin) {
       } else {
         control = `fmi${i}${j}`;
       }
-      const amt = value[control];
+      // If we can't find fm3/fm2/fm1/etc, fall back to fm32/fm21/fm10/etc
+      const amt = value[control] ?? (i === j + 1 ? value[`fmi${i}${j}`] : undefined);
       if (!amt) continue;
       let io = [];
       for (let [isMod, idx] of [

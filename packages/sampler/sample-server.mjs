@@ -1,21 +1,43 @@
 #!/usr/bin/env node
 
 import cowsay from 'cowsay';
-import { createReadStream, existsSync, writeFileSync } from 'fs';
+import { createReadStream, existsSync } from 'fs';
 import { readdir } from 'fs/promises';
 import http from 'http';
-import { join, resolve, sep } from 'path';
-import readline from 'readline';
+import { join, resolve, sep, parse } from 'path';
 import os from 'os';
+
+import { isNote, isNoteWithOctave } from '@strudel/core';
 
 const LOG = !!process.env.LOG || false;
 const PORT = process.env.PORT || 5432;
 const VALID_AUDIO_EXTENSIONS = ['wav', 'mp3', 'ogg'];
 
-const isAudioFile = (f) => {
+const args = {};
+
+// parse args
+for (const arg of process.argv.slice(2)) {
+  if (arg === '--json') args.json = true;
+  if (arg === '--flat') args.flat = true;
+  if (arg === '--dir') args.dir = process.argv[process.argv.indexOf(arg) + 1];
+  if (arg === '--pitched') args.withPitch = true;
+}
+
+const directory = resolve(args.dir || process.cwd());
+const banks = await getBanks(directory, args.flat, args.withPitch);
+
+// if --json, output banks and exit
+if (args.json) {
+  // stringify in expanded format
+  const json = JSON.stringify(banks, null, 2);
+  process.stdout.write(json + '\n');
+  process.exit(0);
+}
+
+function isAudioFile(f) {
   const ext = f.split('.').slice(-1)[0].toLowerCase();
   return VALID_AUDIO_EXTENSIONS.includes(ext);
-};
+}
 
 async function getFilesInDirectory(directory) {
   let files = [];
@@ -41,11 +63,16 @@ async function getFilesInDirectory(directory) {
   return files;
 }
 
-async function getBanks(directory, flat = false) {
-  let files = await getFilesInDirectory(directory);
-  let banks = {};
+// given a file like a3.wav or name-a3.wav, return the pitch value
+function pitchFromFile(file) {
+  return parse(file).name.split(/[- _]/).at(-1);
+}
+
+async function getBanks(directory, flat = false, withPitch = false) {
+  const banks = {};
+  const files = await getFilesInDirectory(directory);
   directory = directory.split(sep).join('/');
-  files = files.map((path) => {
+  files.forEach((path) => {
     path = path.split(sep).join('/');
     const subDir = path.replace(directory, '');
     const subDirFlat = subDir.replaceAll('/', '_').slice(1); // remove initial underscore
@@ -55,50 +82,19 @@ async function getBanks(directory, flat = false) {
     banks[bank].push(subDir);
     return subDir;
   });
-  return { banks, files };
-}
 
-const args = process.argv.slice(2);
-
-function getArgValue(flag) {
-  const i = args.indexOf(flag);
-  if (i !== -1) {
-    const nextIsFlag = args[i + 1]?.startsWith('--') ?? true;
-    if (nextIsFlag) return true;
-    return args[i + 1];
-  }
-}
-
-function getInput(query) {
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
-
-  return new Promise((resolve) =>
-    rl.question(query, (response) => {
-      rl.close();
-      resolve(response);
-    }),
-  );
-}
-
-let directory = getArgValue('--dir') || process.cwd();
-directory = resolve(directory);
-if (args.includes('--json')) {
-  const { banks } = await getBanks(directory, getArgValue('--flat'));
-  const json = JSON.stringify(banks);
-  const outFile = resolve(directory, 'strudel.json');
-  if (existsSync(outFile)) {
-    const answer = await getInput(`Warning: File already exists at ${outFile}. Overwrite? (y/N): `);
-    if (answer.toLowerCase() !== 'y') {
-      console.log('Aborted.');
-      process.exit(0);
+  if (withPitch) {
+    for (const [key, bank] of Object.entries(banks)) {
+      if (banks[key].every((file) => isNoteWithOctave(pitchFromFile(file)))) {
+        banks[key] = banks[key].reduce((result, path) => {
+          const name = pitchFromFile(path);
+          result[name] = path;
+          return result;
+        }, {});
+      }
     }
   }
-  writeFileSync(outFile, json, 'utf8');
-  console.log(`Wrote json to ${outFile}`);
-  process.exit(0);
+  return banks;
 }
 
 console.log(
@@ -111,7 +107,6 @@ console.log(
 
 const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  const { banks, files } = await getBanks(directory, getArgValue('--flat'));
   if (req.url === '/') {
     res.setHeader('Content-Type', 'application/json');
     return res.end(JSON.stringify(banks));
@@ -124,7 +119,7 @@ const server = http.createServer(async (req, res) => {
   if (!isFound) {
     res.statusCode = 404;
     res.end('File not found');
-    return;
+    return undefined;
   }
   const readStream = createReadStream(filePath);
   readStream.on('error', (err) => {
@@ -133,6 +128,7 @@ const server = http.createServer(async (req, res) => {
     console.error(err);
   });
   readStream.pipe(res);
+  return undefined;
 });
 
 const IP_ADDRESS = '0.0.0.0';
