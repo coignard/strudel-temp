@@ -29,7 +29,7 @@ export default function ExportTab(Props) {
   const [startCycle, setStartCycle] = useState(0);
   const [endCycle, setEndCycle] = useState(1);
   const [sampleRate, setSampleRate] = useState(48000);
-  const [multiChannelOrbits, setMultiChannelOrbits] = useState(true);
+  const [multiChannelOrbits, setMultiChannelOrbits] = useState(false);
   const [maxPolyphony, setMaxPolyphony] = useState(1024);
   const [outputFormat, setOutputFormat] = useState('wav');
   const [ticksPerBeat, setTicksPerBeat] = useState(96);
@@ -162,7 +162,7 @@ export default function ExportTab(Props) {
         </div>
         <div>
           <Checkbox
-            label="Multi Channel Orbits"
+            label="Add separate channels in the wav for each orbit/channel (up to 32 channels)"
             onChange={(cbEvent) => {
               const val = cbEvent.target.checked;
               setMultiChannelOrbits(val);

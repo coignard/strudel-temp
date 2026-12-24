@@ -48,10 +48,8 @@ export function resetWorkletParameters(node, params = {}) {
     param.value = _params[key] ?? param.defaultValue;
     delete _params[key];
   }
-  // Internal consistency check during development.
-  // Should never throw during normal runtime, because params are not directly set by end-users.
   for (const key of Object.keys(_params)) {
-    throw new Error(`Unknown parameter: ${key}`);
+    logger(`[superdough] Unknown parameter: ${key}`, 'warning');
   }
 }
 
@@ -133,6 +131,26 @@ export function getEnvelope(audioContext, properties = {}) {
   return getWorklet(audioContext, 'envelope-processor', properties);
 }
 
+/**
+ * Create an LFO node
+ *
+ * @private
+ * @param {AudioContext} audioContext
+ * @param {object} properties
+ * @param {number | "tri" | "triangle" | "sine" | "ramp" | "saw" | "square"} [properties.shape=0]
+ * @param {number} [properties.begin=0]
+ * @param {number} [properties.end=0]
+ * @param {number} properties.time
+ * @param {number} [properties.depth=1]
+ * @param {number} [properties.dcoffset=-0.5]
+ * @param {number} [properties.frequency=1]
+ * @param {number} [properties.skew=0.5]
+ * @param {number} [properties.phaseoffset=0]
+ * @param {number} [properties.curve=1]
+ * @param {number} properties.min
+ * @param {number} properties.max
+ * @returns {AudioWorkletNode}
+ */
 export function getLfo(audioContext, properties = {}) {
   const {
     shape = 0,
