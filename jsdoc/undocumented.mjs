@@ -1,16 +1,19 @@
 import { readFile } from 'node:fs/promises';
-import { dirname, resolve } from 'path';
+import { dirname, resolve, win32, posix } from 'path';
 import { fileURLToPath } from 'url';
 import { parse } from 'acorn';
 import dependencyTree from 'dependency-tree';
+import { platform } from 'node:process';
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
+const packageRoot = resolve(__dirname, '..');
 
 function getExports(code) {
   // parse it with acorn
   let ast;
   try {
     ast = parse(code, {
-      ecmaVersion: 11,
+      ecmaVersion: 'latest',
       sourceType: 'module',
     });
   } catch (err) {
@@ -20,7 +23,7 @@ function getExports(code) {
   // find all names exported in the file
   return ast.body
     .filter((node) => node?.type === 'ExportNamedDeclaration')
-    .map((node) => {
+    .flatMap((node) => {
       const { declaration } = node;
       if (!declaration) {
         // e.g. "export { Fraction, controls }"
@@ -28,24 +31,21 @@ function getExports(code) {
       }
       switch (declaration.type) {
         case 'VariableDeclaration':
-          return declaration.declarations
-            .map((d) => {
-              switch (d.id.type) {
-                case 'Identifier':
-                  return d.id.name;
-                case 'ObjectPattern':
-                  return d.id.properties.map((p) => p.value.name);
-                default:
-                  return 'unknown declaration: ' + declaration;
-              }
-            })
-            .flat();
+          return declaration.declarations.flatMap((d) => {
+            switch (d.id.type) {
+              case 'Identifier':
+                return d.id.name;
+              case 'ObjectPattern':
+                return d.id.properties.map((p) => p.value.name);
+              default:
+                return 'unknown declaration: ' + declaration;
+            }
+          });
         default:
           // FunctionDeclaration, ClassDeclaration
           return declaration.id.name;
       }
-    })
-    .flat();
+    });
 }
 
 function isDocumented(name, docs) {
@@ -64,21 +64,26 @@ async function getUndocumented(path, docs) {
   }
 }
 
+function getPackageRelativePosixPath(path) {
+  path = path.replace(packageRoot, '');
+  if (platform === 'win32') {
+    path = path.replaceAll(win32.sep, posix.sep);
+  }
+  return path;
+}
+
 // read doc.json file
 const { docs } = JSON.parse(await readFile(resolve(__dirname, '..', 'doc.json'), 'utf8'));
+const excludedFileTypes = /\.json$/;
 
 const paths = dependencyTree.toList({
   filename: 'index.mjs',
-  // filename: 'packages/core/index.mjs',
-  directory: resolve(__dirname),
-  filter: (path) => !path.includes('node_modules'),
+  directory: packageRoot,
+  filter: (path) => !path.includes('node_modules') && !excludedFileTypes.test(path),
 });
-// const paths = ['../packages/core/pattern.mjs', '../packages/core/hap.mjs'].map((rel) => resolve(__dirname, rel));
 
 const undocumented = Object.fromEntries(
-  await Promise.all(
-    paths.map(async (path) => [path.replace(resolve(__dirname, '..'), ''), await getUndocumented(path, docs)]),
-  ),
+  await Promise.all(paths.map(async (path) => [getPackageRelativePosixPath(path), await getUndocumented(path, docs)])),
 );
 
 console.log(JSON.stringify(undocumented, null, 2));

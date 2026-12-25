@@ -21,13 +21,14 @@ export class MondoParser {
     close_curly: /^\}/,
     number: /^-?[0-9]*\.?[0-9]+/, // before pipe!
     // TODO: better error handling when "-" is used as rest, e.g "s [- bd]"
-    op: /^[*/:!@%?+-]|^\.{2}/, // * / : ! @ % ? ..
+    op: /^[*/:!@%?+\-&]|^\.{2}/, // * / : ! @ % ? ..
     // dollar: /^\$/,
     pipe: /^#/,
     stack: /^[,$]/,
     or: /^[|]/,
     plain: /^[a-zA-Z0-9-~_^#]+/,
   };
+  op_precedence = [['*', '/', ':', '!', '@', '%', '?', '+', '-', '..'], ['&']];
   // matches next token
   next_token(code, offset = 0) {
     for (let type in this.token_types) {
@@ -130,7 +131,7 @@ export class MondoParser {
     const args = chunks
       .map((chunk) => {
         if (!chunk.length) {
-          return; // useful for things like "$ s bd $ s hh*8" (first chunk is empty)
+          return undefined; // useful for things like "$ s bd $ s hh*8" (first chunk is empty)
         }
         if (chunk.length === 1) {
           // chunks of one element can be added to the stack as is
@@ -150,9 +151,9 @@ export class MondoParser {
     }
     return children;
   }
-  desugar_ops(children) {
+  desugar_ops(children, types) {
     while (true) {
-      let opIndex = children.findIndex((child) => child.type === 'op');
+      let opIndex = children.findIndex((child) => child.type === 'op' && types.includes(child.value));
       if (opIndex === -1) break;
       const op = { type: 'plain', value: children[opIndex].value };
       if (opIndex === children.length - 1) {
@@ -263,8 +264,10 @@ export class MondoParser {
           // the type we've removed before splitting needs to be added back
           children = [{ type: 'plain', value: type }, ...children];
         }
-        children = this.desugar_ops(children);
-        // children = this.desugar_pipes(children, (children) => this.desugar_dollars(children));
+        // for each precendence group, call desugar_ops once
+        this.op_precedence.forEach((ops) => {
+          children = this.desugar_ops(children, ops);
+        });
         children = this.desugar_pipes(children);
         return children;
       }),
@@ -310,6 +313,7 @@ export class MondoParser {
       if (ast.loc) {
         locations.push(ast.loc);
       }
+      return undefined;
     };
     const ast = this.parse(code, offset);
     let locations = [];
@@ -393,7 +397,7 @@ export class MondoRunner {
     // (match (p1 e1) (p2 e2) ... (pn en))
     // = cond in lisp
     if (ast.children.length < 2) {
-      return;
+      return undefined;
     }
     const [_, ...body] = ast.children;
     for (let i = 0; i < body.length; ++i) {
@@ -411,7 +415,7 @@ export class MondoRunner {
   evaluate_if(ast, scope) {
     // if is a special case of match
     if (ast.children.length !== 4) {
-      return;
+      return undefined;
     }
     // (if predicate consequent alternative)
     const [_, predicate, consequent, alternative] = ast.children;

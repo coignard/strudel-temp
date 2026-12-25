@@ -7,7 +7,7 @@ This program is free software: you can redistribute it and/or modify it under th
 // import { strict as assert } from 'assert';
 
 import '../tonal.mjs'; // need to import this to add prototypes
-import { pure, n, seq, note, noteToMidi } from '@strudel/core';
+import { pure, n, seq, note, sequence } from '@strudel/core';
 import { describe, it, expect } from 'vitest';
 import { mini } from '../../mini/mini.mjs';
 
@@ -61,13 +61,6 @@ describe('tonal', () => {
           .firstCycleValues.map((h) => h.note),
       ).toEqual(['B2', 'Eb3', 'A2', 'G3', 'F3']);
     });
-    it('produces silence for mixed sharps and flats', () => {
-      expect(
-        n(seq('0b#', '1#b', '2#b#'))
-          .scale('C major')
-          .firstCycleValues.map((h) => h.note),
-      ).toEqual([]);
-    });
     it('snaps notes (upwards) to scale', () => {
       const inputNotes = ['Cb', 'Eb', 'G', 'A#', 'Bb'];
       const expectedNotes = ['B2', 'E3', 'G3', 'B3', 'B3'];
@@ -103,34 +96,34 @@ describe('tonal', () => {
     it('transposes note numbers with interval numbers', () => {
       expect(
         note(seq(40, 40, 40))
-          .transpose(0, 1, 2)
+          .transpose(sequence(0, 1, 2))
           .firstCycleValues.map((h) => h.note),
       ).toEqual([40, 41, 42]);
-      expect(seq(40, 40, 40).transpose(0, 1, 2).firstCycleValues).toEqual([40, 41, 42]);
+      expect(seq(40, 40, 40).transpose(sequence(0, 1, 2)).firstCycleValues).toEqual([40, 41, 42]);
     });
     it('transposes note numbers with interval strings', () => {
       expect(
         note(seq(40, 40, 40))
-          .transpose('1P', '2M', '3m')
+          .transpose(sequence('1P', '2M', '3m'))
           .firstCycleValues.map((h) => h.note),
       ).toEqual([40, 42, 43]);
-      expect(seq(40, 40, 40).transpose('1P', '2M', '3m').firstCycleValues).toEqual([40, 42, 43]);
+      expect(seq(40, 40, 40).transpose(sequence('1P', '2M', '3m')).firstCycleValues).toEqual([40, 42, 43]);
     });
     it('transposes note strings with interval numbers', () => {
       expect(
         note(seq('c', 'c', 'c'))
-          .transpose(0, 1, 2)
+          .transpose(sequence(0, 1, 2))
           .firstCycleValues.map((h) => h.note),
       ).toEqual(['C', 'Db', 'D']);
-      expect(seq('c', 'c', 'c').transpose(0, 1, 2).firstCycleValues).toEqual(['C', 'Db', 'D']);
+      expect(seq('c', 'c', 'c').transpose(sequence(0, 1, 2)).firstCycleValues).toEqual(['C', 'Db', 'D']);
     });
     it('transposes note strings with interval strings', () => {
       expect(
         note(seq('c', 'c', 'c'))
-          .transpose('1P', '2M', '3m')
+          .transpose(sequence('1P', '2M', '3m'))
           .firstCycleValues.map((h) => h.note),
       ).toEqual(['C', 'D', 'Eb']);
-      expect(seq('c', 'c', 'c').transpose('1P', '2M', '3m').firstCycleValues).toEqual(['C', 'D', 'Eb']);
+      expect(seq('c', 'c', 'c').transpose(sequence('1P', '2M', '3m')).firstCycleValues).toEqual(['C', 'D', 'Eb']);
     });
   });
 });

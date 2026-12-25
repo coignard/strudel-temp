@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { Icon } from './Icon';
-import { silence, noteToMidi, _mod } from '@strudel/core';
+import { silence, noteToMidi, _mod, s, stack } from '@strudel/core';
 import { getDrawContext, getPunchcardPainter } from '@strudel/draw';
 import { transpiler } from '@strudel/transpiler';
 import { getAudioContext, webaudioOutput, initAudioOnFirstClick } from '@strudel/webaudio';
@@ -10,11 +10,15 @@ import { loadModules, setVersionDefaultsFrom } from '../repl/util.mjs';
 import Claviature from '@components/Claviature';
 import useClient from '@src/useClient.mjs';
 
-let prebaked, modulesLoading, audioReady;
-if (typeof window !== 'undefined') {
-  prebaked = prebake();
-  modulesLoading = loadModules();
-  audioReady = initAudioOnFirstClick();
+let prebaked, modulesLoading, audioReady, initicated;
+
+export function initMiniRepl() {
+  if (typeof window !== 'undefined' && !initicated) {
+    prebaked = prebake();
+    modulesLoading = loadModules();
+    audioReady = initAudioOnFirstClick();
+    initicated = true;
+  }
 }
 
 export function MiniRepl({
@@ -22,7 +26,6 @@ export function MiniRepl({
   tunes,
   hideHeader = false,
   canvasHeight = 100,
-  onTrigger,
   punchcard,
   punchcardLabels = true,
   claviature,
@@ -31,6 +34,7 @@ export function MiniRepl({
   autodraw,
   drawTime,
   mondo = false,
+  cpm,
 }) {
   const code = tunes ? tunes[0] : tune;
   const id = useMemo(() => s4(), []);
@@ -44,11 +48,12 @@ export function MiniRepl({
   const [activeNotes, setActiveNotes] = useState([]);
 
   const init = useCallback(({ code, autodraw }) => {
+    initMiniRepl();
     const drawContext = canvasId ? document.querySelector('#' + canvasId)?.getContext('2d') : getDrawContext();
 
     const editor = new StrudelMirror({
       id,
-      defaultOutput: webaudioOutput,
+      onSchedule: webaudioOutput,
       getTime: () => getAudioContext().currentTime,
       transpiler,
       autodraw,
@@ -58,9 +63,6 @@ export function MiniRepl({
       drawTime,
       drawContext,
       editPattern: (pat, id) => {
-        if (onTrigger) {
-          pat = pat.onTrigger(onTrigger, false);
-        }
         if (claviature) {
           pat = pat.onPaint((ctx, time, haps, drawTime) => {
             const active = haps
@@ -85,11 +87,14 @@ export function MiniRepl({
         }
       },
       beforeStart: () => audioReady,
-      afterEval: ({ code }) => setVersionDefaultsFrom(code),
+      beforeEval: ({ code }) => setVersionDefaultsFrom(code),
       mondo,
     });
     // init settings
     editor.setCode(code);
+    if (cpm) {
+      editor.repl.setCps(cpm / 60);
+    }
     editorRef.current = editor;
   }, []);
 
